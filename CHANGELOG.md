@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.23.0 - 2026-12-03
+
+### Features
+- **Speed as buttons** (purifier and fan cards): `speed_control: buttons`, also in the visual editor, shows one button per speed of a fan with 2 to 10 speeds (from its `percentage_step`; else 25 / 50 / 75 / 100 %), the speed it runs at lit — as Home Assistant 2026.12's fan speed feature. The slider stays the default.
+
 ## 2.22.0 - 2026-11-26
 
 ### Features

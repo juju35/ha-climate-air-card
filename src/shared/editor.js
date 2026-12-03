@@ -89,6 +89,10 @@ export class CaCardEditor extends HTMLElement {
           ...(this.constructor.mini ? [{ name: "zoom", selector: { boolean: {} } }] : []),
         ],
       },
+      // A fan or a purifier: its speed as a slider (default) or buttons
+      ...(["fan", "purifier"].includes(kind)
+        ? [{ name: "speed_control", selector: { select: { mode: "dropdown", options: ["slider", "buttons"].map((v) => ({ value: v, label: caT(lang, `sc_${v}`) })) } } }]
+        : []),
       ...(CA_NO_FILTER.includes(kind)
         ? []
         : [{ name: "filter_warning", selector: { number: { min: CA_FILTER_REPLACE, max: 50, step: 1, mode: "box", unit_of_measurement: "%" } } }]),

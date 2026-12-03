@@ -1331,6 +1331,26 @@ test("a dropdown or slider changed with a pointer lets go of the focus; from the
   ]);
 });
 
+test("speed_control: buttons shows one button per speed, the one the percentage is in lit", () => {
+  const id = "fan.living_room_purifier_air_purifier";
+  const h = makeHass();
+  const st = h.states[id];
+  h.states[id] = { ...st, state: "on", attributes: { ...st.attributes, percentage: 66.667, percentage_step: 33.333 } };
+  const el = mount(lib, "climate-air-purifier-card", { entity: id, speed_control: "buttons" }, h);
+  const out = html(el);
+  assert.equal((out.match(/data-action="fpct"/g) || []).length, 3);
+  assert.match(out, /class="seg on"[^>]*data-action="fpct" data-value="2"/);
+  assert.doesNotMatch(out, /data-range="percentage"/);
+  el._action("fpct", "3");
+  el._action("fpct", "1");
+  assert.deepEqual(JSON.parse(JSON.stringify(h.calls.slice(-2))), [
+    ["fan", "set_percentage", { entity_id: id, percentage: 100 }],
+    ["fan", "set_percentage", { entity_id: id, percentage: 33 }],
+  ]);
+  // The default stays the slider
+  assert.match(html(mount(lib, "climate-air-purifier-card", { entity: id }, h)), /data-range="percentage"/);
+});
+
 test("a slider moved from the keyboard sends its value once the presses stop, or when the focus leaves", (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const id = "fan.living_room_purifier_air_purifier";
