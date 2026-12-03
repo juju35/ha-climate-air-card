@@ -602,7 +602,28 @@ export class CaCard extends CaElement {
     // The step stays decimal: rounded, a 3-speed fan (33.333) would offer 33/66/99 and never reach full speed.
     // The top notch (99.999) still lands in the last speed band, since fans map a percentage by rounding up.
     const step = Math.max(1, Number(st.attributes.percentage_step) || 1);
+    if (this._config.speed_control === "buttons") {
+      const buttons = this._speedButtons(st, step, pct);
+      if (buttons) return buttons;
+    }
     return this._rangeHtml("range", "percentage", "mdi:speedometer", this._t("speed"), step, 100, step, Math.max(step, pct), st.state === "on" ? `${Math.round(pct)} %` : "—", pct);
+  }
+
+  // The speeds of a fan as buttons (`speed_control: buttons`, as Home Assistant 2026.12's fan speed feature): one per
+  // speed of a fan with 2 to 10 speeds, else four (25, 50, 75 and 100 %). The speed lit is the one the percentage is in.
+  _speedCount(step) {
+    const n = Math.round(100 / step);
+    return step > 1 && n >= 2 && n <= 10 ? n : 4;
+  }
+
+  _speedButtons(st, step, pct) {
+    const count = this._speedCount(step);
+    const size = 100 / count;
+    const on = st.state === "on";
+    const current = on ? String(Math.min(count, Math.max(1, Math.ceil(pct / size - 0.01)))) : "";
+    const levels = Array.from({ length: count }, (_, i) => String(i + 1));
+    const segs = this._segments("fpct", levels, current, (o) => `${Math.round(Number(o) * size)} %`, null);
+    return segs ? this._section(this._t("speed"), segs, "mdi:speedometer") : "";
   }
 
   // A slider: icon, label, the range input and its value. `data-<key>="<val>"` names what it sets (range: percentage,
@@ -741,6 +762,14 @@ export class CaCard extends CaElement {
   _action(action, value) {
     if (action === "filter-reset") {
       this._resetFilter(value);
+      return;
+    }
+    if (action === "fpct") {
+      const step = Math.max(1, Number(this._st(this._r.id)?.attributes?.percentage_step) || 1);
+      const count = this._speedCount(step);
+      // The top speed exactly 100 %, the others the percentage of their speed (fans round it up to their speed)
+      const level = Number(value);
+      this._call("fan", "set_percentage", { entity_id: this._r.id, percentage: level >= count ? 100 : Math.round((level * 100) / count) });
       return;
     }
     if (action === "fspeed") {

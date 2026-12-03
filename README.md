@@ -97,7 +97,7 @@ On narrow cards (6 columns of a Sections view), the status pill moves under the 
 
 `custom:climate-air-fan-card` — A fan (`fan` entity) and the controls of its device.
 
-- The speed in large, with the preset; speed slider and presets (natural wind, straight wind…)
+- The speed in large, with the preset; speed slider (or one button per speed with `speed_control: buttons`) and presets (natural wind, straight wind…)
 - Animated illustration while it runs: the blades turn faster with the speed, the head swings while oscillating, and the breeze comes in gusts in a natural wind preset
 - **Circulator fan**: a fan named like one (*circulator*, *circulateur*, *Zirkulator*, SwitchBot Circulator Fan / Battery Circulator Fan, Vornado) gets a compact round head with a deep ring grille on a short stand, set with `illustration: circulator`; SwitchBot's Standing Circulator Fan gets a smaller head on a tall pole (`illustration: circulator_standing`)
 - **Tower fan**: a fan named like one (*tower*, *colonne*, *Turmventilator*, *torre*…) gets a tall column on a round foot, the cross-flow drum scrolling in its front slot with the speed and the column swinging while oscillating (`illustration: tower_fan`)
@@ -316,6 +316,7 @@ The purifier, fan and air conditioner cards, and their mini cards, share these o
 | `brand` | ❌ | Auto | YAML only: the logo on the header icon, guessed from the device's manufacturer, else its integration; a logo name (`xiaomi_home`, `xiaomi_miio`, `dyson_local`, `daikin_onecta`, `midea_ac_lan`, `homekit`, `vocolinc`, `rituals`, `matter`, `melcloud`, `vicare`, `myuplink`, `panasonic`, `cozytouch`, `hitachi_yutaki`, `esphome`, `bond`, `baf`, `modern_forms`) picks one, `none` removes it |
 | `show_controls` | ❌ | `true` | Show the controls (presets, speed, modes, options) |
 | `show_sensors` | ❌ | `true` | Show the measurement chips (temperature, humidity, PM10, outdoor temperature, power) |
+| `speed_control` | ❌ | `slider` | Purifier and fan cards only: the speed as a `slider`, or `buttons` — one per speed for a fan with 2 to 10 speeds (from its `percentage_step`), else 25 / 50 / 75 / 100 %, the speed it runs at lit (as Home Assistant 2026.12's fan speed feature) |
 | `show_alerts` | ❌ | `true` | Purifier and air conditioner cards only: show the filter alerts (the fan cards have none) |
 | `show_filter` | ❌ | `true` | Purifier and air conditioner cards only: the filter line (its life as a bar, or *Filter OK* from a dirty-filter sensor); the alert still shows when `false` |
 | `filter_warning` | ❌ | `20` | Purifier and air conditioner cards only: filter life (%) at or below which *Replace the filter soon* shows in orange; at 10 % or below, *Replace the filter* in red |
