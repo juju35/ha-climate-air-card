@@ -230,6 +230,29 @@ const MIDEA_DEVICES = [
   ]],
 ];
 
+// A standing fan with no smart features of its own, on a Zigbee smart plug that meters it (26 W: its second of three
+// speeds), driven over infrared by a Zigbee IR blaster (Zigbee2MQTT); added by mockHass(lang, changes, { plug: true }).
+const PLUG_DEVICES = [
+  ["dev_plug", "living_room", { en: "Living room fan", fr: "Ventilateur séjour" }, [
+    ["switch.living_room_fan_plug", { en: "Plug", fr: "Prise" }, "on", {}],
+    ["sensor.living_room_fan_plug_power", { en: "Power", fr: "Puissance" }, 26.4, { device_class: "power", unit_of_measurement: "W", state_class: "measurement" }],
+    ["sensor.living_room_fan_plug_energy", { en: "Energy", fr: "Énergie" }, 0.21, { device_class: "energy", unit_of_measurement: "kWh", state_class: "total_increasing" }],
+  ]],
+  ["dev_irb", "living_room", { en: "IR blaster", fr: "Émetteur IR" }, [
+    ["text.ir_blaster_ir_code_to_send", { en: "IR code to send", fr: "Code IR à envoyer" }, "", {}],
+  ]],
+];
+
+// The IR keys of that fan, sent through the blaster's « IR code to send » text entity (the codes are made up).
+const irCode = (value) => ({ action: "text.set_value", target: { entity_id: "text.ir_blaster_ir_code_to_send" }, data: { value } });
+export const IR_FAN = {
+  speeds: [irCode("B1SPEED1"), irCode("B1SPEED2"), irCode("B1SPEED3")],
+  modes: { normal: irCode("B1NORMAL"), natural: irCode("B1NATURE"), sleep: irCode("B1SLEEP") },
+  oscillate: irCode("B1SWING"),
+  timer: irCode("B1TIMER"),
+  buttons: [{ name: "Ionizer", icon: "mdi:creation-outline", action: irCode("B1ION") }],
+};
+
 // What Home Assistant itself translates: the climate modes, and the climate fan, swing and preset values it knows.
 // Integration-specific values (Xiaomi Home presets, Midea's silent / full fan modes, HomeKit modes) are left raw,
 // as Home Assistant does: the cards translate them.
@@ -272,14 +295,16 @@ const BRANDS = {
   dev_md_d: ["midea", "Midea", "Dehumidifier"],
   dev_md_f: ["midea", "Midea", "Fan"],
   dev_md_ac: ["midea", "Midea", "Air Conditioner"],
+  dev_plug: ["mqtt", "Tuya", "TS011F"],
+  dev_irb: ["mqtt", "Tuya", "ZS06"],
 };
 
-export const mockHass = (lang = "en", changes = {}, { switchbot = false, midea = false } = {}) => {
+export const mockHass = (lang = "en", changes = {}, { switchbot = false, midea = false, plug = false } = {}) => {
   const states = {};
   const entities = {};
   const devices = {};
   const areas = Object.fromEntries(Object.entries(AREAS).map(([area_id, n]) => [area_id, { area_id, name: n[lang], icon: n.icon || null }]));
-  for (const [dev, area_id, names, items] of [...DEVICES, ...(switchbot ? SWITCHBOT_DEVICES : []), ...(midea ? MIDEA_DEVICES : [])]) {
+  for (const [dev, area_id, names, items] of [...DEVICES, ...(switchbot ? SWITCHBOT_DEVICES : []), ...(midea ? MIDEA_DEVICES : []), ...(plug ? PLUG_DEVICES : [])]) {
     const [platform = "mock", manufacturer, model] = BRANDS[dev] || [];
     devices[dev] = { id: dev, name: names[lang], name_by_user: null, area_id, ...(manufacturer ? { manufacturer } : {}), ...(model ? { model } : {}) };
     for (const [entity_id, n, state, attributes] of items) {

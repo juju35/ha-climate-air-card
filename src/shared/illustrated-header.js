@@ -10,6 +10,7 @@ import { caEsc } from "./i18n-helpers.js";
 import { caDeviceOf } from "./device-discovery.js";
 import { CA_ART } from "./illustrations.js";
 import { caIsDehumidifier } from "./humidifiers.js";
+import { caIrBlasterArt, caPlugArt } from "./plug-ir.js";
 
 // The brand logos, by slug (images/badge/<slug>.png). The build lists the slugs here (`slug: true`) and writes each
 // logo to its own file next to the bundle, ha-climate-air-card.brand.<slug>.js (scripts/build.mjs): the first card
@@ -246,9 +247,12 @@ export function caBannerScene(kind, variant, s, n, uid) {
   const art = CA_ART[kind];
   if (!art) return "";
   const p = caBannerPlace(kind, variant);
+  // A fan driven over infrared: the IR blaster on its shelf; a fan on a smart plug: the plug on the wall beside it.
+  const blaster = s.ir ? caIrBlasterArt(s.irTx) : "";
+  const plug = s.plug && !p.hang ? caPlugArt(187, p.x + p.w / 2, s.plugOn) : "";
   return (
     `<svg class="bscene" viewBox="0 0 200 80" preserveAspectRatio="xMaxYMax meet" aria-hidden="true" focusable="false">` +
-    `${caBannerRoom(kind, variant, n, p)}${caBannerDevice(kind, variant, s, p, uid)}</svg>`
+    `${caBannerRoom(kind, variant, n, p)}${blaster}${plug}${caBannerDevice(kind, variant, s, p, uid)}</svg>`
   );
 }
 

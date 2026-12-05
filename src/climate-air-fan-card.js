@@ -1,5 +1,6 @@
 /*
- * climate-air-fan-card and its mini card: a fan (a fan entity) with its speed, oscillation, presets and options.
+ * climate-air-fan-card and its mini card: a fan (a fan entity) with its speed, oscillation, presets and options; or a
+ * fan on a smart plug (its `entity` the plug's switch), read from the plug's power and driven over infrared (`ir:`).
  */
 
 const CA_FAN_SPOKES = Array.from({ length: 12 }, (_, i) => {
@@ -199,6 +200,7 @@ CA_ART.fan = {
     @keyframes ca-gust { 0%, 100% { opacity: 0; } 20% { opacity: .9; } 45% { opacity: .15; } 60% { opacity: .7; } 80% { opacity: 0; } }
     @keyframes ca-osc { 0%, 100% { transform: translateX(0) scaleX(1); } 25% { transform: translateX(-3px) scaleX(.84); }
                         50% { transform: translateX(0) scaleX(1); } 75% { transform: translateX(3px) scaleX(.84); } }
+    ${CA_PLUG_IR_STYLES}
   `,
 };
 
@@ -207,11 +209,37 @@ class ClimateAirFanCard extends CaCard {
     return "fan";
   }
 
+  // A fan on a smart plug: its entity is the plug's switch (an input_boolean or a light), not a fan entity.
+  _plug() {
+    return caIsPlug(this._config.entity);
+  }
+
+  // The `ir:` block of a plug fan.
+  _ir() {
+    const ir = this._config.ir;
+    return ir && typeof ir === "object" && !Array.isArray(ir) ? ir : {};
+  }
+
+  // A plug's device has nothing of a fan but its power sensor (its LED is no fan light).
   _roles() {
+    if (this._plug()) return ["power"];
     return ["temperature", "humidity", "angle", "timer", "rotate_left", "rotate_right", "child_lock", "buzzer", "light", "brightness", "anion", "fan_light"];
   }
 
+  _extraIds() {
+    const c = this._config;
+    return this._plug() ? [c.power_entity, c.oscillate_entity, c.mode_entity].filter(Boolean) : [];
+  }
+
+  // What an IR fan is assumed to do, and the keys sent, redraw the card.
+  _extraSig() {
+    if (!this._plug()) return [];
+    const mem = caIrState(this._entity());
+    return [this._irTx, mem.osc, mem.mode, mem.speed];
+  }
+
   _model(r) {
+    if (this._plug()) return this._plugModel(r);
     const c = this._config;
     const ent = r.ent;
     const st = this._st(r.id);
@@ -249,17 +277,69 @@ class ClimateAirFanCard extends CaCard {
     };
   }
 
+  // A plug fan: off, standby or running from the plug's power, its speed from `power_speeds` (estimated) or the last
+  // IR speed sent (assumed), its mode and oscillation as last sent over IR (assumed), or as the helper entities keep
+  // them (`mode_entity`, `oscillate_entity`).
+  _plugModel(r) {
+    const c = this._config;
+    const ir = this._ir();
+    const plugOn = this._isOn(r.id);
+    const pw = c.power_entity || r.ent.power;
+    const watts = this._avail(pw) ? this._num(pw) : null;
+    const speeds = caPowerSpeeds(c.power_speeds);
+    const ps = caPlugState(plugOn, watts, caPlugThreshold(c.power_threshold, speeds), speeds);
+    const mem = caIrState(r.id);
+    // Its power cut, the fan forgets its oscillation.
+    if (!plugOn && !c.oscillate_entity) mem.osc = false;
+    const irSpeeds = Array.isArray(ir.speeds) ? ir.speeds : [];
+    const count = speeds?.length || irSpeeds.length;
+    const level = ps.level || (ps.running && irSpeeds.length && mem.speed ? Math.min(mem.speed, irSpeeds.length) : 0);
+    const osc = !!ir.oscillate && (c.oscillate_entity ? this._isOn(c.oscillate_entity) : !!mem.osc);
+    const modes = caIrModes(ir);
+    const mode = c.mode_entity && this._avail(c.mode_entity) ? this._val(c.mode_entity) : mem.mode;
+    const known = modes.includes(mode) ? mode : null;
+    const chips = [];
+    const power = c.show_sensors && plugOn ? this._fmtSensor(pw) : null;
+    if (power != null) chips.push(this._chip("mdi:flash", power, ps.running ? "tint" : "", this._label(pw), pw));
+    if (ps.running && osc) chips.push(this._chip("mdi:arrow-oscillating", `${this._t("oscillation")} · ${this._t("assumed")}`, "tint"));
+    return {
+      state: ps.state,
+      running: ps.running,
+      color: ps.running ? CA_FAN_COLOR : CA_IDLE,
+      statusText: this._t(`st_${ps.state}`),
+      sub: ps.running && known ? caValueLabel(this._lang(), known) : "",
+      pct: level && count ? (level / count) * 100 : 50,
+      level,
+      count,
+      estimated: !!ps.level,
+      osc: ps.running && osc,
+      oscOn: osc,
+      preset: known,
+      natural: ps.running && /natur/i.test(known || ""),
+      chips,
+      plug: true,
+      plugOn,
+      power,
+      ir: !!c.ir,
+      irTx: this._irTx || 0,
+    };
+  }
+
   // The hero's label and the compact lines both show the preset while it runs.
   _subInBody(m) {
     return m.running;
   }
 
   _heroInfo(m) {
+    if (m.plug && m.running && m.level)
+      return `<div class="big"><span class="val">${m.level}<small> / ${m.count}</small></span><span class="lbl">${caEsc(m.sub || this._t(m.estimated ? "speed_estimated" : "speed"))}</span></div>`;
+    if (m.plug) return `<div class="big"><span class="state-big">${caEsc(m.statusText)}</span>${m.sub ? `<span class="lbl">${caEsc(m.sub)}</span>` : ""}</div>`;
     if (!m.running) return `<div class="big"><span class="state-big">${caEsc(m.statusText)}</span></div>`;
     return `<div class="big"><span class="val">${Math.round(m.pct)}<small> %</small></span><span class="lbl">${caEsc(m.sub || m.statusText)}</span></div>`;
   }
 
-  _controls() {
+  _controls(m) {
+    if (m.plug) return this._plugControls(m);
     const r = this._r;
     const ent = r.ent;
     const a = this._st(r.id).attributes;
@@ -293,7 +373,106 @@ class ClimateAirFanCard extends CaCard {
     return this._section("", speed + presets) + this._options(toggles + fieldsHtml);
   }
 
+  // ── Plug fan: the fan's controls, each sending its IR key ──
+  // A section whose title may carry the « assumed » tag (what infrared cannot read back).
+  _irSection(title, icon, body, assumed) {
+    if (!body) return "";
+    const tag = assumed ? `<span class="supp">${caEsc(this._t("assumed"))}</span>` : "";
+    return `<div class="section"><div class="section-title"><ha-icon icon="${icon}"></ha-icon>${caEsc(title)}${tag}</div>${body}</div>`;
+  }
+
+  // A key of the remote as an option chip: a toggle (`on` given) or a key pressed once.
+  _irKey(action, value, icon, label, on, assumed) {
+    const pressed = on == null ? "" : ` aria-pressed="${!!on}"`;
+    const tag = assumed ? `<span class="supp">${caEsc(this._t("assumed"))}</span>` : "";
+    return `<button class="toggle${on ? " on" : ""}" data-action="${action}" data-value="${caEsc(value)}"${pressed}><ha-icon icon="${caEsc(icon)}"></ha-icon>${caEsc(label)}${tag}</button>`;
+  }
+
+  _plugControls(m) {
+    const c = this._config;
+    const ir = this._ir();
+    const irSpeeds = Array.isArray(ir.speeds) ? ir.speeds : [];
+    const speeds = caPowerSpeeds(c.power_speeds);
+    const shown = m.running && m.level ? String(m.level) : "";
+    // The speeds: one key per speed (`ir.speeds`), else the speeds read from the power, which cannot be set.
+    let segs = "";
+    if (irSpeeds.length >= 2)
+      segs = this._segments("irspeed", irSpeeds.map((_, i) => String(i + 1)), shown, (o) => `${Math.round((Number(o) / irSpeeds.length) * 100)} %`, null);
+    else if (speeds?.length >= 2)
+      segs = `<div class="segments ro" role="group">${speeds.map((_, i) => `<button class="seg${shown === String(i + 1) ? " on" : ""}" disabled aria-pressed="${shown === String(i + 1)}"><span>${i + 1}</span></button>`).join("")}</div>`;
+    const steps = [
+      ["speed_down", "mdi:fan-minus", "down"],
+      ["speed_up", "mdi:fan-plus", "up"],
+    ]
+      .filter(([key]) => ir[key])
+      .map(([key, icon, v]) => `<button class="round" data-action="irstep" data-value="${v}" title="${caEsc(this._t(key))}" aria-label="${caEsc(this._t(key))}"><ha-icon icon="${icon}"></ha-icon></button>`)
+      .join("");
+    const sends = irSpeeds.length >= 2 || steps;
+    const unit = (speeds && this._st(c.power_entity || this._r.ent.power)?.attributes.unit_of_measurement) || "W";
+    const note = speeds
+      ? `<div class="est"><ha-icon icon="${sends ? "mdi:sync" : "mdi:information-outline"}"></ha-icon><span>${caEsc(`${this._t("speed_from_power")} · ${speeds.map((w) => caFmtNum(this._intlLang(), w)).join(" / ")} ${unit}`)}</span></div>`
+      : "";
+    const body = steps ? `<div class="row speeds">${segs}${steps}</div>` : segs;
+    const speed = body ? this._irSection(this._t(speeds && !sends ? "speed_estimated" : "speed"), "mdi:speedometer", body + note, !speeds && irSpeeds.length >= 2) : "";
+    // The modes, as last sent (or as `mode_entity` keeps them).
+    const modes = caIrModes(ir);
+    const label = (o) => caValueLabel(this._lang(), o);
+    const modeSegs = modes.length >= 2 ? this._segments("irmode", modes, m.preset, label, CA_PRESET_ICON) : "";
+    const mode = this._irSection(this._t("mode"), "mdi:tune", modeSegs, true);
+    const keys = [
+      modes.length === 1 ? this._irKey("irmode", modes[0], CA_PRESET_ICON(modes[0]) || "mdi:tune", label(modes[0]), m.preset === modes[0], true) : "",
+      ir.oscillate ? this._irKey("iroscillate", "", "mdi:arrow-oscillating", this._t("oscillation"), m.oscOn, true) : "",
+      ir.timer ? this._irKey("irtimer", "", "mdi:timer-outline", this._t("timer")) : "",
+      ...caIrButtons(ir).map((b, i) => this._irKey("irkey", String(i), b.icon || "mdi:remote", b.name || `${i + 1}`)),
+    ];
+    return speed + mode + this._options(this._toggles(keys));
+  }
+
+  // Sends an IR key (an action, or the call it makes); the blaster's waves play in the header.
+  _irSend(spec, call = caIrCall(spec)) {
+    if (!call) return;
+    this._call(...call);
+    this._irTx = (this._irTx || 0) + 1;
+  }
+
+  // The keys of a plug fan; true when `action` was one.
+  _irAction(action, value) {
+    const c = this._config;
+    const ir = this._ir();
+    const id = this._r.id;
+    const mem = caIrState(id);
+    const irSpeeds = Array.isArray(ir.speeds) ? ir.speeds : [];
+    if (action === "irspeed") {
+      this._irSend(irSpeeds[Number(value) - 1]);
+      mem.speed = Number(value);
+    } else if (action === "irstep") {
+      this._irSend(ir[value === "up" ? "speed_up" : "speed_down"]);
+      if (irSpeeds.length) mem.speed = Math.min(irSpeeds.length, Math.max(1, (mem.speed || 1) + (value === "up" ? 1 : -1)));
+    } else if (action === "irmode") {
+      this._irSend(ir.modes?.[value]);
+      mem.mode = value;
+      if (c.mode_entity) this._call(c.mode_entity.split(".")[0], "select_option", { entity_id: c.mode_entity, option: value });
+    } else if (action === "iroscillate") {
+      const on = c.oscillate_entity ? this._isOn(c.oscillate_entity) : !!mem.osc;
+      this._irSend(caIrOscillate(ir.oscillate, on));
+      mem.osc = !on;
+      if (c.oscillate_entity) this._call(c.oscillate_entity.split(".")[0], on ? "turn_off" : "turn_on", { entity_id: c.oscillate_entity });
+    } else if (action === "irtimer") {
+      this._irSend(ir.timer);
+    } else if (action === "irkey") {
+      const b = caIrButtons(ir)[Number(value)];
+      if (b) this._irSend(null, caIrButtonCall(b));
+    } else if (action === "power" && ir.power) {
+      // The fan's own power key instead of the plug; a helper standing for the fan follows it.
+      this._irSend(ir.power);
+      if (id.startsWith("input_boolean.")) this._call("input_boolean", "toggle", { entity_id: id });
+    } else return false;
+    this._update();
+    return true;
+  }
+
   _action(action, value) {
+    if (this._plug() && this._irAction(action, value)) return;
     const id = this._r.id;
     if (action === "preset") this._call("fan", "set_preset_mode", { entity_id: id, preset_mode: value });
     else if (action === "oscillate") this._call("fan", "oscillate", { entity_id: id, oscillating: !this._st(id).attributes.oscillating });
@@ -303,6 +482,7 @@ class ClimateAirFanCard extends CaCard {
   }
 
   _miniInfo(m) {
+    if (m.plug) return this._plugMiniInfo(m);
     const lines = [];
     if (m.running) lines.push(caBar(m.pct, `${Math.round(m.pct)} %`, "mdi:fan"));
     if (m.running && m.sub) lines.push(caLine(CA_PRESET_ICON(m.preset) || "mdi:tune-variant", m.sub));
@@ -311,8 +491,24 @@ class ClimateAirFanCard extends CaCard {
     return lines.join("");
   }
 
+  // A plug fan's speed (≈ estimated from the power), its power and mode, standby told.
+  _plugMiniInfo(m) {
+    const lines = [];
+    if (m.running && m.level) lines.push(caBar(m.pct, `${m.estimated ? "≈ " : ""}${m.level}/${m.count}`, "mdi:fan"));
+    const parts = [m.power, m.sub, m.state === "standby" ? m.statusText : ""].filter(Boolean);
+    if (parts.length) lines.push(caLine(m.power ? "mdi:flash" : "mdi:tune-variant", parts.join(" · ")));
+    return lines.join("");
+  }
+
   // The oscillation while it runs, and the light of a fan that has one (a ceiling fan), even when it is off.
   _miniButtons(m) {
+    if (m.plug) {
+      if (!m.running || !this._ir().oscillate) return [];
+      const label = caEsc(this._t("oscillation"));
+      return [
+        `<button class="round${m.osc ? " on" : ""}" data-action="iroscillate" title="${label}" aria-label="${label}" aria-pressed="${m.osc}"><ha-icon icon="mdi:arrow-oscillating"></ha-icon></button>`,
+      ];
+    }
     const f = this._st(this._r.id).attributes.supported_features || 0;
     const btns = [];
     if (m.running && f & CA_FAN_OSCILLATE) {
@@ -335,6 +531,14 @@ class ClimateAirFanCard extends CaCard {
     .row.fields { align-items: flex-end; flex-wrap: wrap; }
     .row.fields > .field { flex: 1 1 110px; }
     .rot { display: flex; gap: 6px; }
+    .row.speeds > .segments { flex: 1; min-width: 0; }
+    .segments.ro .seg:disabled { opacity: 1; cursor: default; }
+    .segments.ro .seg.on { box-shadow: none; background: color-mix(in srgb, var(--ca-color) 16%, transparent); }
+    .est { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 11px; color: var(--secondary-text-color); }
+    .est ha-icon { --mdc-icon-size: 13px; flex: none; }
+    .est span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .supp { flex: none; margin-left: 4px; padding: 0 5px; border-radius: 8px; font-size: 10px; font-weight: 500; letter-spacing: 0; text-transform: none;
+            background: color-mix(in srgb, var(--secondary-text-color) 16%, transparent); color: var(--secondary-text-color); }
   `;
 }
 

@@ -5,6 +5,7 @@ import "./core.js";
 import "./i18n/tables.js";
 import "./i18n-helpers.js";
 import "./colors.js";
+import "./plug-ir.js";
 import "./device-discovery.js";
 import "./base-card.js";
 import "./climate-cards.js";

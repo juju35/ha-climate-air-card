@@ -81,11 +81,12 @@ export class ClimateAirOverviewCard extends CaElement {
     const exclude = new Set(c.exclude || []);
     const kinds = new Map();
     for (const kind of CA_KINDS) for (const id of caFindEntities(h, kind)) kinds.set(id, kind);
-    // Added by hand (a hidden entity, say): an air conditioner as one, any other fan entity as a fan. A heat-only
+    // Added by hand (a hidden entity, say): an air conditioner as one, any other fan entity (or the smart plug of a
+    // fan: a switch, an input_boolean) as a fan. A heat-only
     // thermostat stays out (ha-heating-card shows those), unless `devices` sets its type.
     for (const id of c.include || []) {
       if (!h.states[id] || kinds.has(id)) continue;
-      const kind = caKindOf(h, id) || (id.startsWith("fan.") ? "fan" : null);
+      const kind = caKindOf(h, id) || (id.startsWith("fan.") || caIsPlug(id) ? "fan" : null);
       if (kind) kinds.set(id, kind);
     }
     for (const [id, o] of Object.entries(over)) if (CA_KINDS.includes(o.type) && h.states[id]) kinds.set(id, o.type);
@@ -213,6 +214,23 @@ export class ClimateAirOverviewCard extends CaElement {
       } else {
         item.text = [this._t("st_off"), cur != null ? temp(cur) : ""].filter(Boolean).join(" · ");
       }
+    } else if (kind === "fan" && caIsPlug(id)) {
+      // A fan on a smart plug (`devices`, or `include`): off, standby or running from the plug's power, its speed
+      // estimated from `power_speeds`.
+      const speeds = caPowerSpeeds(o.power_speeds);
+      const pw = o.power_entity ? h.states[o.power_entity] : roleSt("power");
+      if (pw && o.power_entity) used.push(pw);
+      const watts = caUnavailable(pw) ? null : caNum(pw);
+      const plugOn = st.state === "on";
+      const ps = caPlugState(plugOn, watts, caPlugThreshold(o.power_threshold, speeds), speeds);
+      const w = plugOn && watts != null ? `${caFmtNum(this._intlLang(), watts)} ${pw.attributes.unit_of_measurement || "W"}` : "";
+      const pct = ps.level ? (ps.level / speeds.length) * 100 : 50;
+      item.on = ps.running;
+      item.text = [this._t(`st_${ps.state}`), ps.level ? `≈ ${ps.level}/${speeds.length}` : "", w].filter(Boolean).join(" · ");
+      item.color = ps.running ? CA_FAN_COLOR : CA_IDLE;
+      item.anim = ps.running ? "spin" : "";
+      item.spin = caSpin(pct);
+      item.art = { running: ps.running, pct, osc: ps.running && !!caIrState(id).osc, plug: true, plugOn };
     } else {
       item.on = st.state === "on";
       // A fan speed given as a select (Midea) when the entity has no percentage.
@@ -392,9 +410,14 @@ export class ClimateAirOverviewCard extends CaElement {
       .map(({ x, p }) => `<g class="bfx${x.art.running ? " running" : ""}">${caBannerFx(x.kind, x.variant, p, p.x - 40)}</g>`)
       .join("");
     const devs = placed.map(({ x, p }) => caBannerDevice(x.kind, x.variant, x.art, p, `${this._uid}${x.kind}`)).join("");
+    // A fan on a smart plug: the plug on the wall at its right.
+    const plugs = placed
+      .filter(({ x, p }) => x.art.plug && !p.hang)
+      .map(({ x, p }) => caPlugArt(p.x + p.w / 2 + 17, p.x + p.w / 2, x.art.plugOn))
+      .join("");
     const scene =
       `<svg class="bscene" viewBox="0 0 ${width} 80" preserveAspectRatio="xMaxYMax meet" aria-hidden="true" focusable="false">` +
-      `<rect class="b-wall" width="${width}" height="80"/>${win}${fx}${devs}</svg>`;
+      `<rect class="b-wall" width="${width}" height="80"/>${win}${fx}${plugs}${devs}</svg>`;
     return { scene, width };
   }
 
@@ -494,9 +517,12 @@ export class ClimateAirOverviewCard extends CaElement {
     if (!customElements.get(tag)) return;
     const el = document.createElement(tag);
     el._caId = item.id;
+    // A fan on a smart plug keeps its power and IR options from `devices`.
+    const o = (this._config.devices || []).find((d) => d?.entity === item.id) || {};
     el.setConfig({
       type: `custom:${tag}`,
       entity: item.id,
+      ...Object.fromEntries(CA_PLUG_KEYS.filter((k) => o[k] != null).map((k) => [k, o[k]])),
       ...(item.variant ? { illustration: item.variant } : {}),
       ...(this._config.language ? { language: this._config.language } : {}),
     });
