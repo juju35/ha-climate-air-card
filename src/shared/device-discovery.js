@@ -612,6 +612,19 @@ export function caRoleOf(hass, id, role) {
   );
 }
 
+// The switch or light of a metering smart plug a fan may be plugged into: a visible, non-configuration entity on a
+// device with a power sensor and nothing of an appliance (no climate, fan, humidifier or water heater entity, and no
+// entity the cards recognise as another device — an air conditioner's eco switch is no plug).
+const CA_APPLIANCE_DOMAINS = ["climate", "fan", "humidifier", "water_heater"];
+export function caIsMeteringPlug(hass, id) {
+  if (!id.startsWith("switch.") && !id.startsWith("light.")) return false;
+  const e = hass.entities?.[id];
+  if (e?.hidden || e?.entity_category) return false;
+  if (!caRoleOf(hass, id, "power")) return false;
+  const own = caDeviceEntities(hass, caDeviceOf(hass, id));
+  return !own.some((x) => CA_APPLIANCE_DOMAINS.includes(x.entity_id.split(".")[0]) || caKindOf(hass, x.entity_id));
+}
+
 // Every entity of a kind, sorted by name; hidden entities and configuration entities are left out.
 export function caFindEntities(hass, kind) {
   if (!hass?.states) return [];

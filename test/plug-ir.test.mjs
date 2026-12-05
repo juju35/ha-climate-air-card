@@ -1,0 +1,460 @@
+// A fan on a smart plug (#135): its state from the plug's power, its speed from power bands, and its IR keys.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { makeHass } from "./hass.mjs";
+import { load, mount } from "./load.mjs";
+
+const lib = load();
+const html = (el) => el.shadowRoot.innerHTML;
+const plain = (v) => JSON.parse(JSON.stringify(v));
+const PLUG = "switch.living_room_fan_plug";
+const POWER = "sensor.living_room_fan_plug_power";
+const hass = (watts = 26.4, plug = "on", lang = "en") => makeHass(lang, { [PLUG]: { state: plug }, [POWER]: { state: watts } }, { plug: true });
+const code = (value) => ({ action: "text.set_value", target: { entity_id: "text.ir_blaster_ir_code_to_send" }, data: { value } });
+const IR = {
+  speeds: [code("S1"), code("S2"), code("S3")],
+  modes: { normal: "button.fan_mode_normal", natural: "script.fan_natural", sleep: code("SLEEP") },
+  oscillate: "button.fan_swing",
+  timer: "button.fan_timer",
+  buttons: [
+    { name: "Light", icon: "mdi:lightbulb-outline", action: "button.fan_light" },
+    { name: "Ion", action: "remote.send_command", target: { entity_id: "remote.broadlink" }, data: { device: "fan", command: "ion" } },
+  ],
+};
+const part = (el, sel) => el.shadowRoot.querySelector("ha-card").querySelector(sel);
+const click = (el, action, value) => el._onClick({ composedPath: () => [{ dataset: { action, ...(value != null ? { value } : {}) } }] });
+
+test("plug fan: off, standby or running from the plug's power and the threshold", () => {
+  assert.deepEqual(plain(lib.caPlugState(false, 30, 3, null)), { state: "off", running: false, level: 0 });
+  assert.deepEqual(plain(lib.caPlugState(true, 0.8, 3, null)), { state: "standby", running: false, level: 0 });
+  assert.deepEqual(plain(lib.caPlugState(true, 3, 3, null)), { state: "on", running: true, level: 0 });
+  // No power reading: a plug on is a fan running.
+  assert.deepEqual(plain(lib.caPlugState(true, null, 3, null)), { state: "on", running: true, level: 0 });
+  // The threshold: as set, else half the lowest speed's draw, else 3 W.
+  assert.equal(lib.caPlugThreshold(5, [18, 26, 34]), 5);
+  assert.equal(lib.caPlugThreshold("0", null), 0);
+  assert.equal(lib.caPlugThreshold(undefined, [18, 26, 34]), 9);
+  assert.equal(lib.caPlugThreshold(undefined, null), 3);
+});
+
+test("plug fan: the speed is the band the power falls in, the bands meeting halfway between speeds", () => {
+  const speeds = lib.caPowerSpeeds([34, "18", 26, "x"]);
+  assert.deepEqual(plain(speeds), [18, 26, 34]);
+  assert.equal(lib.caPowerSpeeds([]), null);
+  assert.deepEqual([10, 21.9, 22, 29.9, 30, 50].map((w) => lib.caPowerLevel(w, speeds)), [1, 1, 2, 2, 3, 3]);
+  assert.equal(lib.caPlugState(true, 26.4, 9, speeds).level, 2);
+});
+
+test("IR actions: an entity is pressed or turned on, an object is a service call", () => {
+  assert.deepEqual(plain(lib.caIrCall("button.fan_speed_1")), ["button", "press", { entity_id: "button.fan_speed_1" }]);
+  assert.deepEqual(plain(lib.caIrCall("input_button.fan_swing")), ["input_button", "press", { entity_id: "input_button.fan_swing" }]);
+  assert.deepEqual(plain(lib.caIrCall("script.fan_up")), ["script", "turn_on", { entity_id: "script.fan_up" }]);
+  assert.deepEqual(plain(lib.caIrCall("automation.fan_ir")), ["automation", "trigger", { entity_id: "automation.fan_ir" }]);
+  // Broadlink, and Zigbee2MQTT's IR code to send.
+  assert.deepEqual(plain(lib.caIrCall({ action: "remote.send_command", target: { entity_id: "remote.broadlink" }, data: { device: "fan", command: "speed_1" } })), [
+    "remote",
+    "send_command",
+    { entity_id: "remote.broadlink", device: "fan", command: "speed_1" },
+  ]);
+  assert.deepEqual(plain(lib.caIrCall(code("ABC"))), ["text", "set_value", { entity_id: "text.ir_blaster_ir_code_to_send", value: "ABC" }]);
+  assert.deepEqual(plain(lib.caIrCall({ service: "script.turn_on", data: { entity_id: "script.x" } })), ["script", "turn_on", { entity_id: "script.x" }]);
+  // An action alone that names an entity is that entity.
+  assert.deepEqual(plain(lib.caIrCall({ action: "script.fan_up" })), ["script", "turn_on", { entity_id: "script.fan_up" }]);
+  assert.equal(lib.caIrCall(""), null);
+  assert.equal(lib.caIrCall("not an entity"), null);
+  assert.equal(lib.caIrCall(42), null);
+  // A free button: an entity, a service beside its target and data, or an action object.
+  assert.deepEqual(plain(lib.caIrButtonCall({ name: "Light", action: "button.fan_light" })), ["button", "press", { entity_id: "button.fan_light" }]);
+  assert.deepEqual(plain(lib.caIrButtonCall(IR.buttons[1])), ["remote", "send_command", { entity_id: "remote.broadlink", device: "fan", command: "ion" }]);
+  assert.deepEqual(plain(lib.caIrButtonCall({ name: "X", action: code("X") })), ["text", "set_value", { entity_id: "text.ir_blaster_ir_code_to_send", value: "X" }]);
+});
+
+test("plug fan card: power found on the plug's device, speed estimated, the plug in the header", () => {
+  const h = hass();
+  const el = mount(lib, "climate-air-fan-card", { entity: PLUG, power_speeds: [18, 26, 34] }, h);
+  const out = html(el);
+  assert.match(out, /class="bdev k-fan st-on running"/);
+  assert.match(out, /<span class="val">2<small> \/ 3<\/small><\/span><span class="lbl">Estimated speed<\/span>/);
+  assert.match(out, /data-more-info="sensor\.living_room_fan_plug_power"[^>]*><ha-icon icon="mdi:flash"><\/ha-icon>26\.4 W/);
+  assert.match(out, /class="b-plugw plug-on"/);
+  assert.doesNotMatch(out, /class="b-ir/, "no IR blaster without an ir block");
+  // Read-only speeds, with the draws they are read from.
+  assert.match(out, /class="segments ro"[\s\S]*?<button class="seg on" disabled aria-pressed="true"><span>2<\/span>/);
+  assert.match(out, /Read from the plug(?:'|&#39;)s power · 18 \/ 26 \/ 34 W/);
+  // The power button switches the plug.
+  click(el, "power");
+  assert.deepEqual(plain(h.calls.at(-1)), ["switch", "turn_off", { entity_id: PLUG }]);
+});
+
+test("plug fan card: standby and off, translated", () => {
+  const standby = html(mount(lib, "climate-air-fan-card", { entity: PLUG, power_speeds: [18, 26, 34] }, hass(0.8, "on", "fr")));
+  assert.match(standby, /class="bdev k-fan st-standby"/);
+  assert.match(standby, /<span class="state-big">Veille<\/span>/);
+  assert.match(standby, /class="b-plugw plug-on"/);
+  const off = html(mount(lib, "climate-air-fan-card", { entity: PLUG }, hass(0, "off")));
+  assert.match(off, /class="bdev k-fan st-off"/);
+  assert.match(off, /class="b-plugw"/);
+  assert.doesNotMatch(off, /mdi:flash/, "no power chip once the plug is off");
+  // power_threshold: 0.5 W counts a 0.8 W draw as running.
+  assert.match(html(mount(lib, "climate-air-fan-card", { entity: PLUG, power_threshold: 0.5 }, hass(0.8))), /class="bdev k-fan st-on running"/);
+  // power_entity replaces the sensor found on the device.
+  const h = hass(0.8);
+  h.states["sensor.other_power"] = { entity_id: "sensor.other_power", state: "30", attributes: { device_class: "power", unit_of_measurement: "W" } };
+  assert.match(html(mount(lib, "climate-air-fan-card", { entity: PLUG, power_entity: "sensor.other_power" }, h)), /st-on running/);
+});
+
+test("IR fan: speed, mode, oscillation, timer and free buttons send their keys; the blaster's waves play", () => {
+  lib.CA_IR_STATE.clear();
+  const h = hass();
+  const el = mount(lib, "climate-air-fan-card", { entity: PLUG, power_speeds: [18, 26, 34], ir: IR }, h);
+  let out = html(el);
+  assert.match(out, /class="b-ir"/);
+  assert.match(out, /data-action="irspeed" data-value="2" aria-pressed="true"/, "the speed read from the power is lit");
+  assert.match(out, /data-action="irmode" data-value="natural"/);
+  assert.match(out, /data-action="iroscillate"[^>]*aria-pressed="false"><ha-icon icon="mdi:arrow-oscillating"><\/ha-icon>Oscillation<span class="supp">assumed<\/span>/);
+  assert.match(out, /data-action="irkey" data-value="0"><ha-icon icon="mdi:lightbulb-outline"><\/ha-icon>Light/);
+  click(el, "irspeed", "3");
+  assert.deepEqual(plain(h.calls.at(-1)), ["text", "set_value", { entity_id: "text.ir_blaster_ir_code_to_send", value: "S3" }]);
+  assert.match(html(el), /class="b-ir tx tx-a"/);
+  click(el, "irmode", "natural");
+  assert.deepEqual(plain(h.calls.at(-1)), ["script", "turn_on", { entity_id: "script.fan_natural" }]);
+  assert.match(html(el), /class="b-ir tx tx-b"/, "a key pressed again starts the waves over");
+  click(el, "iroscillate");
+  assert.deepEqual(plain(h.calls.at(-1)), ["button", "press", { entity_id: "button.fan_swing" }]);
+  click(el, "irtimer");
+  assert.deepEqual(plain(h.calls.at(-1)), ["button", "press", { entity_id: "button.fan_timer" }]);
+  click(el, "irkey", "1");
+  assert.deepEqual(plain(h.calls.at(-1)), ["remote", "send_command", { entity_id: "remote.broadlink", device: "fan", command: "ion" }]);
+  // The mode and the oscillation are assumed from what was sent: the hero and the chips tell them.
+  out = html(el);
+  assert.match(out, /<span class="lbl">Natural<\/span>/);
+  assert.match(out, /class="seg on" data-action="irmode" data-value="natural"/);
+  assert.match(out, /Oscillation · assumed/);
+  assert.match(out, /class="bdev k-fan st-on running osc natural"/);
+  // Shared by every card of that fan: the mini card shows them too.
+  const mini = html(mount(lib, "climate-air-fan-mini-card", { entity: PLUG, power_speeds: [18, 26, 34], ir: IR }, h));
+  assert.match(mini, /≈ 2\/3/);
+  assert.match(mini, /26\.4 W · Natural/);
+  assert.match(mini, /class="round on" data-action="iroscillate"/);
+  // The plug cut, the fan forgets its oscillation.
+  const cut = hass(0, "off");
+  assert.doesNotMatch(html(mount(lib, "climate-air-fan-card", { entity: PLUG, ir: IR }, cut)), /aria-pressed="true"><ha-icon icon="mdi:arrow-oscillating">/);
+});
+
+test("IR fan: assumed speed without power_speeds, speed keys, an on / off oscillation pair, helpers and IR power", () => {
+  lib.CA_IR_STATE.clear();
+  const h = hass();
+  const ir = { speeds: ["button.s1", "button.s2"], speed_up: "button.up", speed_down: "button.down", oscillate: { on: "button.osc_on", off: "button.osc_off" }, power: "button.power", modes: { normal: "button.n", sleep: "button.z" } };
+  const el = mount(lib, "climate-air-fan-card", { entity: PLUG, ir, oscillate_entity: "input_boolean.fan_osc", mode_entity: "input_select.fan_mode" }, h);
+  // No power_speeds: the speed is assumed (tagged), unknown until a key is sent.
+  assert.match(html(el), /Speed<span class="supp">assumed<\/span>/);
+  assert.doesNotMatch(html(el), /data-action="irspeed"[^>]*aria-pressed="true"/);
+  click(el, "irspeed", "1");
+  assert.match(html(el), /data-action="irspeed" data-value="1" aria-pressed="true"/);
+  click(el, "irstep", "up");
+  assert.deepEqual(plain(h.calls.at(-1)), ["button", "press", { entity_id: "button.up" }]);
+  assert.match(html(el), /<span class="val">2<small> \/ 2<\/small><\/span>/);
+  click(el, "irstep", "up");
+  assert.match(html(el), /<span class="val">2<small> \/ 2<\/small><\/span>/, "never above the top speed");
+  // The oscillation helper is off: the "on" key, then the helper turned on.
+  click(el, "iroscillate");
+  assert.deepEqual(plain(h.calls.slice(-2)), [
+    ["button", "press", { entity_id: "button.osc_on" }],
+    ["input_boolean", "turn_on", { entity_id: "input_boolean.fan_osc" }],
+  ]);
+  click(el, "irmode", "sleep");
+  assert.deepEqual(plain(h.calls.at(-1)), ["input_select", "select_option", { entity_id: "input_select.fan_mode", option: "sleep" }]);
+  // The helpers' state is read back.
+  h.states["input_boolean.fan_osc"] = { entity_id: "input_boolean.fan_osc", state: "on", attributes: {} };
+  h.states["input_select.fan_mode"] = { entity_id: "input_select.fan_mode", state: "normal", attributes: { options: ["normal", "sleep"] } };
+  el.hass = { ...h };
+  assert.match(html(el), /class="toggle on" data-action="iroscillate"/);
+  assert.match(html(el), /class="seg on" data-action="irmode" data-value="normal"/);
+  click(el, "iroscillate");
+  assert.deepEqual(plain(h.calls.at(-2)), ["button", "press", { entity_id: "button.osc_off" }]);
+  // ir.power: the power button sends the fan's own key, not the plug's.
+  click(el, "power");
+  assert.deepEqual(plain(h.calls.at(-1)), ["button", "press", { entity_id: "button.power" }]);
+  assert.ok(!h.calls.some((c) => c[0] === "switch"));
+  // An input_boolean standing for the fan follows its IR power key.
+  h.states["input_boolean.fan"] = { entity_id: "input_boolean.fan", state: "off", attributes: { friendly_name: "Fan" } };
+  const helper = mount(lib, "climate-air-fan-card", { entity: "input_boolean.fan", ir }, h);
+  click(helper, "power");
+  assert.deepEqual(plain(h.calls.slice(-2)), [
+    ["button", "press", { entity_id: "button.power" }],
+    ["input_boolean", "toggle", { entity_id: "input_boolean.fan" }],
+  ]);
+});
+
+test("overview: a plug fan under devices (or include), its tile and its unfolded card", () => {
+  lib.CA_IR_STATE.clear();
+  const h = hass();
+  const el = new lib.cards["climate-air-overview-card"]();
+  // The other floor devices and running fans left out: the plug fan gets a place in the header's room.
+  const exclude = ["fan.bedroom_fan_fan", "fan.ceiling_fan", ...["purifier", "humidifier", "ventilation"].flatMap((k) => lib.caFindEntities(h, k))];
+  el.setConfig({ type: "custom:climate-air-overview-card", zoom: false, exclude, devices: [{ entity: PLUG, type: "fan", power_speeds: [18, 26, 34], ir: IR }] });
+  el.hass = h;
+  const body = part(el, ".body").innerHTML;
+  assert.match(body, /data-id="switch\.living_room_fan_plug"[^>]*title="Living room fan — On · ≈ 2\/3 · 26\.4 W"/);
+  assert.match(part(el, ".head").innerHTML, /class="b-plugw plug-on"/);
+  el._tap(PLUG);
+  const card = el.shadowRoot.querySelector(".panel").children[0];
+  assert.deepEqual(plain(card._config.power_speeds), [18, 26, 34]);
+  assert.equal(card._config.ir, IR);
+  // Standby, added under include.
+  const inc = new lib.cards["climate-air-overview-card"]();
+  inc.setConfig({ type: "custom:climate-air-overview-card", zoom: false, include: [PLUG] });
+  inc.hass = hass(0.8);
+  assert.match(part(inc, ".body").innerHTML, /title="Living room fan — Standby · 0\.8 W"/);
+});
+
+test("plug fan editor: switches offered, the power sensor and threshold once a plug is set", () => {
+  const ed = new (lib.customElements.get("climate-air-fan-card-editor"))();
+  ed.setConfig({ type: "custom:climate-air-fan-card", entity: PLUG });
+  ed.hass = hass();
+  const schema = ed._form.schema;
+  assert.ok(schema[0].selector.entity.include_entities.includes(PLUG));
+  assert.ok(schema[0].selector.entity.include_entities.includes("fan.bedroom_fan_fan"));
+  const names = schema.flatMap((s) => (s.schema ? s.schema.map((f) => f.name) : [s.name]));
+  assert.ok(names.includes("power_entity") && names.includes("power_threshold"));
+  assert.match(ed._form.computeHelper({ name: "power_threshold" }), /fan counts as running/);
+  const fan = new (lib.customElements.get("climate-air-fan-card-editor"))();
+  fan.setConfig({ type: "custom:climate-air-fan-card", entity: "fan.bedroom_fan_fan" });
+  fan.hass = makeHass();
+  assert.ok(!fan._form.schema.some((s) => s.name === "power_entity"));
+});
+
+const kw = (h, value) => {
+  h.states[POWER] = { ...h.states[POWER], state: String(value), attributes: { ...h.states[POWER].attributes, unit_of_measurement: "kW" } };
+  return h;
+};
+
+test("plug fan: a power sensor in kW is read in watts, on the card and the overview", () => {
+  lib.CA_IR_STATE.clear();
+  // 0.0264 kW = 26.4 W: speed 2 of 18 / 26 / 34 W, not standby under the 9 W threshold.
+  const h = kw(hass(), 0.0264);
+  const out = html(mount(lib, "climate-air-fan-card", { entity: PLUG, power_speeds: [18, 26, 34] }, h));
+  assert.match(out, /class="bdev k-fan st-on running"/);
+  assert.match(out, /<span class="val">2<small> \/ 3<\/small><\/span>/);
+  assert.match(out, /18 \/ 26 \/ 34 W/, "the draws stay in watts");
+  assert.match(out, /<ha-icon icon="mdi:flash"><\/ha-icon>26\.4 W/);
+  const ov = new lib.cards["climate-air-overview-card"]();
+  ov.setConfig({ type: "custom:climate-air-overview-card", zoom: false, devices: [{ entity: PLUG, type: "fan", power_speeds: [18, 26, 34] }] });
+  ov.hass = h;
+  assert.match(part(ov, ".body").innerHTML, /title="Living room fan — On · ≈ 2\/3 · 26\.4 W"/, "shown in watts");
+  // 0.0008 kW is a standby draw.
+  assert.match(html(mount(lib, "climate-air-fan-card", { entity: PLUG }, kw(hass(), 0.0008))), /class="bdev k-fan st-standby"/);
+});
+
+test("IR fan: ir.power with the plug off turns the plug on; on, it sends the key; power_off: plug cuts a running fan", () => {
+  lib.CA_IR_STATE.clear();
+  const ir = { power: "button.power" };
+  for (const tag of ["climate-air-fan-card", "climate-air-fan-mini-card"]) {
+    const off = hass(0, "off");
+    click(mount(lib, tag, { entity: PLUG, ir }, off), "power");
+    assert.deepEqual(plain(off.calls), [["switch", "turn_on", { entity_id: PLUG }]], `${tag}: the unpowered fan's plug turned on`);
+  }
+  // The plug on, the fan in standby: its own key, the plug kept on.
+  const standby = hass(0.8);
+  click(mount(lib, "climate-air-fan-card", { entity: PLUG, ir }, standby), "power");
+  assert.deepEqual(plain(standby.calls), [["button", "press", { entity_id: "button.power" }]]);
+  // Running: its key too (the fan goes to standby), unless power_off: plug.
+  const on = hass(26.4);
+  click(mount(lib, "climate-air-fan-card", { entity: PLUG, ir }, on), "power");
+  assert.deepEqual(plain(on.calls), [["button", "press", { entity_id: "button.power" }]]);
+  const cut = hass(26.4);
+  click(mount(lib, "climate-air-fan-card", { entity: PLUG, ir, power_off: "plug" }, cut), "power");
+  assert.deepEqual(plain(cut.calls), [["switch", "turn_off", { entity_id: PLUG }]]);
+  const cutStandby = hass(0.8);
+  click(mount(lib, "climate-air-fan-card", { entity: PLUG, ir, power_off: "plug" }, cutStandby), "power");
+  assert.deepEqual(plain(cutStandby.calls), [["button", "press", { entity_id: "button.power" }]], "power_off: plug still wakes a fan on standby by its key");
+  // The overview tile's toggle does the same as the card.
+  for (const [h, want] of [
+    [hass(0, "off"), ["switch", "turn_on", { entity_id: PLUG }]],
+    [hass(0.8), ["button", "press", { entity_id: "button.power" }]],
+  ]) {
+    const ov = new lib.cards["climate-air-overview-card"]();
+    ov.setConfig({ type: "custom:climate-air-overview-card", zoom: false, devices: [{ entity: PLUG, type: "fan", ir }] });
+    ov.hass = h;
+    ov._toggleDevice(PLUG);
+    assert.deepEqual(plain(h.calls.at(-1)), want);
+  }
+});
+
+test("IR fan: the plug cut, the assumed speed and mode are forgotten; faster starts from the speed read from the power", () => {
+  lib.CA_IR_STATE.clear();
+  const ir = { speeds: ["button.s1", "button.s2", "button.s3"], speed_up: "button.up", speed_down: "button.down", modes: { normal: "button.n", natural: "button.nat" } };
+  const h = hass(26.4);
+  const el = mount(lib, "climate-air-fan-card", { entity: PLUG, ir }, h);
+  click(el, "irspeed", "3");
+  click(el, "irmode", "natural");
+  assert.match(html(el), /<span class="val">3<small> \/ 3<\/small><\/span><span class="lbl">Natural<\/span>/);
+  el.hass = hass(0, "off");
+  el.hass = hass(26.4);
+  const out = html(el);
+  assert.doesNotMatch(out, /<span class="val">3/);
+  assert.doesNotMatch(out, /class="lbl">Natural/);
+  assert.doesNotMatch(out, /class="seg on" data-action="irmode"/);
+  // At 34 W the power reads speed 3: "slower" leaves speed 2, whatever was sent before.
+  lib.CA_IR_STATE.clear();
+  const fast = hass(34);
+  const card = mount(lib, "climate-air-fan-card", { entity: PLUG, ir, power_speeds: [18, 26, 34] }, fast);
+  click(card, "irstep", "down");
+  assert.equal(lib.caIrState(PLUG).speed, 2);
+});
+
+test("IR fan: speed keys and power_speeds of different lengths count the IR speeds, the power's held under them", () => {
+  lib.CA_IR_STATE.clear();
+  const warn = lib.console.warn;
+  const warned = [];
+  lib.console.warn = (...a) => warned.push(a.join(" "));
+  try {
+    const ir = { speeds: ["button.s1", "button.s2", "button.s3"] };
+    const out = html(mount(lib, "climate-air-fan-card", { entity: PLUG, ir, power_speeds: [18, 34] }, hass(34)));
+    assert.match(out, /<span class="val">2<small> \/ 3<\/small><\/span>/);
+    assert.match(out, /data-action="irspeed" data-value="2" aria-pressed="true"/);
+    const top = html(mount(lib, "climate-air-fan-card", { entity: PLUG, ir: { speeds: ["button.s1", "button.s2"] }, power_speeds: [18, 26, 34] }, hass(34)));
+    assert.match(top, /<span class="val">2<small> \/ 2<\/small><\/span>/, "never above the IR speeds");
+    assert.ok(warned.some((w) => /power_speeds has 3 speeds, ir\.speeds 2/.test(w)));
+  } finally {
+    lib.console.warn = warn;
+  }
+});
+
+test("plug fan: a power sensor reading nothing tells On without the blades turning", () => {
+  lib.CA_IR_STATE.clear();
+  const out = html(mount(lib, "climate-air-fan-card", { entity: PLUG, power_speeds: [18, 26, 34] }, hass("unavailable")));
+  assert.match(out, /class="bdev k-fan st-on"/);
+  assert.doesNotMatch(out, /k-fan st-on running/);
+  assert.match(out, /<span class="state-big">On<\/span>/);
+  assert.match(out, /<ha-icon icon="mdi:flash-off"><\/ha-icon>Unavailable/);
+  assert.match(out, /class="power on"/, "the power button still tells the plug is on");
+  const ov = new lib.cards["climate-air-overview-card"]();
+  ov.setConfig({ type: "custom:climate-air-overview-card", zoom: false, devices: [{ entity: PLUG, type: "fan" }] });
+  ov.hass = hass("unknown");
+  const tile = part(ov, ".body").innerHTML;
+  assert.match(tile, /title="Living room fan — On"/);
+  assert.doesNotMatch(tile, /data-id="switch\.living_room_fan_plug"[^>]*class="[^"]*spin/);
+});
+
+test("overview: a plug fan's oscillation as its card assumes it — oscillate_entity read, ir.oscillate needed, forgotten when cut", () => {
+  lib.CA_IR_STATE.clear();
+  const tile = (h, dev) => {
+    const ov = new lib.cards["climate-air-overview-card"]();
+    ov.setConfig({ type: "custom:climate-air-overview-card", zoom: false, devices: [{ entity: PLUG, type: "fan", ...dev }] });
+    ov.hass = h;
+    return ov._items.find((x) => x.id === PLUG);
+  };
+  const h = hass();
+  h.states["input_boolean.fan_osc"] = { entity_id: "input_boolean.fan_osc", state: "on", attributes: {} };
+  assert.equal(tile(h, { ir: { oscillate: "button.swing" }, oscillate_entity: "input_boolean.fan_osc" }).art.osc, true);
+  assert.equal(tile(h, { oscillate_entity: "input_boolean.fan_osc" }).art.osc, false, "no oscillation without its IR key");
+  // Remembered by a card, forgotten once the plug is cut even with no card mounted.
+  lib.caIrState(PLUG).osc = true;
+  assert.equal(tile(hass(), { ir: { oscillate: "button.swing" } }).art.osc, true);
+  tile(hass(0, "off"), { ir: { oscillate: "button.swing" } });
+  assert.equal(lib.caIrState(PLUG).osc, false);
+});
+
+test("plug fan: a light standing for the plug", () => {
+  lib.CA_IR_STATE.clear();
+  const h = hass();
+  h.states["light.fan_socket"] = { entity_id: "light.fan_socket", state: "on", attributes: { friendly_name: "Fan socket" } };
+  const el = mount(lib, "climate-air-fan-card", { entity: "light.fan_socket", power_entity: POWER, power_speeds: [18, 26, 34] }, h);
+  assert.match(html(el), /class="bdev k-fan st-on running"/);
+  assert.match(html(el), /class="b-plugw plug-on"/);
+  click(el, "power");
+  assert.deepEqual(plain(h.calls.at(-1)), ["light", "turn_off", { entity_id: "light.fan_socket" }]);
+});
+
+test("plug fan editor: metering plugs and lights offered after the fans, no speed_control for a plug", () => {
+  const h = hass();
+  h.states["switch.lonely"] = { entity_id: "switch.lonely", state: "off", attributes: {} };
+  h.states["input_boolean.noise"] = { entity_id: "input_boolean.noise", state: "off", attributes: {} };
+  const ed = new (lib.customElements.get("climate-air-fan-card-editor"))();
+  ed.setConfig({ type: "custom:climate-air-fan-card", entity: PLUG });
+  ed.hass = h;
+  const list = ed._form.schema[0].selector.entity.include_entities;
+  assert.ok(list.includes(PLUG));
+  assert.ok(!list.includes("switch.lonely"), "a switch with no power sensor is no metering plug");
+  assert.ok(!list.includes("input_boolean.noise"));
+  assert.ok(list.indexOf("fan.bedroom_fan_fan") < list.indexOf(PLUG), "the fans first");
+  const names = ed._form.schema.flatMap((s) => (s.schema ? s.schema.map((f) => f.name) : [s.name]));
+  assert.ok(!names.includes("speed_control"));
+  // A light (or an input_boolean) set in YAML stays listed.
+  h.states["light.fan_socket"] = { entity_id: "light.fan_socket", state: "on", attributes: {} };
+  ed.setConfig({ type: "custom:climate-air-fan-card", entity: "light.fan_socket" });
+  ed.hass = { ...h };
+  assert.ok(ed._form.schema[0].selector.entity.include_entities.includes("light.fan_socket"));
+  // A plain fan keeps its speed_control.
+  const fan = new (lib.customElements.get("climate-air-fan-card-editor"))();
+  fan.setConfig({ type: "custom:climate-air-fan-card", entity: "fan.bedroom_fan_fan" });
+  fan.hass = makeHass();
+  assert.ok(fan._form.schema.some((s) => s.name === "speed_control"));
+});
+
+test("plug fan editor: every fan and the set entity listed, never an empty list, no appliance switch", () => {
+  const ed = new (lib.customElements.get("climate-air-fan-card-editor"))();
+  ed.setConfig({ type: "custom:climate-air-fan-card", entity: "fan.bedroom_fan_fan" });
+  ed.hass = makeHass();
+  const list = ed._form.schema[0].selector.entity.include_entities;
+  // Every fan, even those the fan card does not discover (a purifier, a ventilation unit).
+  for (const id of ["fan.bedroom_fan_fan", "fan.ventilation", "fan.living_room_purifier_air_purifier"]) assert.ok(list.includes(id), id);
+  // An appliance's own switches are no metering plug, though its device reports its power.
+  for (const id of ["switch.air_conditioner_eco", "switch.air_conditioner_prompt_tone", "switch.air_conditioner_screen_display", "switch.air_conditioner_self_clean", "switch.ventilation_boost"])
+    assert.ok(!list.includes(id), id);
+  // No fan discovered: the fans and the set entity (any domain) still listed.
+  const h = makeHass();
+  for (const id of Object.keys(h.states)) if (id.startsWith("fan.")) h.entities[id] = { ...h.entities[id], hidden: true };
+  h.states["input_boolean.desk_fan"] = { entity_id: "input_boolean.desk_fan", state: "off", attributes: {} };
+  const none = new (lib.customElements.get("climate-air-fan-card-editor"))();
+  none.setConfig({ type: "custom:climate-air-fan-card", entity: "input_boolean.desk_fan" });
+  none.hass = h;
+  const l2 = none._form.schema[0].selector.entity.include_entities;
+  assert.ok(l2.includes("fan.bedroom_fan_fan") && l2.includes("input_boolean.desk_fan"));
+  // Nothing at all to offer: the fan domain, not an empty include list.
+  const empty = new (lib.customElements.get("climate-air-fan-card-editor"))();
+  empty.setConfig({ type: "custom:climate-air-fan-card" });
+  empty.hass = { ...makeHass(), states: {}, entities: {}, devices: {} };
+  assert.deepEqual(plain(empty._form.schema[0].selector.entity), { domain: "fan" });
+});
+
+test("metering plug: hidden or configuration entities and appliance devices left out", () => {
+  const h = hass();
+  assert.equal(lib.caIsMeteringPlug(h, PLUG), true);
+  h.entities[PLUG] = { ...h.entities[PLUG], entity_category: "config" };
+  assert.equal(lib.caIsMeteringPlug({ ...h, states: { ...h.states } }, PLUG), false);
+  const h2 = hass();
+  h2.entities[PLUG] = { ...h2.entities[PLUG], hidden: true };
+  assert.equal(lib.caIsMeteringPlug(h2, PLUG), false);
+  assert.equal(lib.caIsMeteringPlug(h2, POWER), false, "a sensor is no plug");
+});
+
+test("power in watts: the unit compared case-sensitively (mW milliwatt, MW megawatt)", () => {
+  const st = (v, u) => ({ state: String(v), attributes: u ? { unit_of_measurement: u } : {} });
+  assert.equal(lib.caPowerW(st(26, "W")), 26);
+  assert.equal(lib.caPowerW(st(26)), 26);
+  assert.equal(lib.caPowerW(st(26400, "mW")), 26.4);
+  assert.equal(lib.caPowerW(st(0.5, "kW")), 500);
+  assert.equal(lib.caPowerW(st(2, "MW")), 2e6);
+  assert.equal(lib.caPowerW(st(1, "GW")), 1e9);
+  assert.equal(lib.caPowerW(st(7, "kw")), 7, "an unknown unit is read as watts");
+  assert.equal(lib.caPowerW(st("unavailable", "W")), null);
+});
+
+test("plug fan without an IR power key: the power button follows the plug, on in standby", () => {
+  lib.CA_IR_STATE.clear();
+  for (const tag of ["climate-air-fan-card", "climate-air-fan-mini-card"]) {
+    const h = hass(0.8);
+    const el = mount(lib, tag, { entity: PLUG }, h);
+    assert.match(html(el), /class="power on" data-action="power"/, `${tag}: the plug is on`);
+    click(el, "power");
+    assert.deepEqual(plain(h.calls.at(-1)), ["switch", "turn_off", { entity_id: PLUG }]);
+  }
+  // With an IR power key, standby shows off and its key turns the fan on.
+  const h = hass(0.8);
+  const el = mount(lib, "climate-air-fan-card", { entity: PLUG, ir: { power: "button.fan_power" } }, h);
+  assert.match(html(el), /class="power" data-action="power"/);
+  click(el, "power");
+  assert.deepEqual(plain(h.calls.at(-1)), ["button", "press", { entity_id: "button.fan_power" }]);
+});

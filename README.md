@@ -38,7 +38,9 @@
   <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/flow_it.png" alt="Flow-it" width="64">&nbsp;&nbsp;
   <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/bond.png" alt="Bond" width="64">&nbsp;&nbsp;
   <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/baf.png" alt="Big Ass Fans" width="64">&nbsp;&nbsp;
-  <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/modern_forms.png" alt="Modern Forms" width="64">
+  <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/modern_forms.png" alt="Modern Forms" width="64">&nbsp;&nbsp;
+  <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/broadlink.png" alt="Broadlink" width="64">&nbsp;&nbsp;
+  <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/zha.png" alt="ZHA" width="64">
 </p>
 
 Lovelace cards for Home Assistant's **heat pumps, air conditioners, air purifiers, humidifiers, dehumidifiers, essential oil diffusers, ventilation units and fans**: one card per kind of device, each with a mini card, and an overview of every device of the instance. Add a card, it finds the device and its sensors by itself. The illustrations come alive while a device runs. Thermostats and radiators have their own cards in [ha-heating-card](https://github.com/juju35/ha-heating-card) (see [Coming from 1.x](#coming-from-1x-thermostats)).
@@ -50,7 +52,7 @@ Lovelace cards for Home Assistant's **heat pumps, air conditioners, air purifier
 | [Overview](#overview) | `custom:climate-air-overview-card` | Every heat pump, air conditioner, air purifier, humidifier, diffuser, ventilation unit and fan at a glance: one tile per device, tap a tile to unfold its full card. |
 | [Air purifier](#air-purifier) | `custom:climate-air-purifier-card` | Air quality, filter life, presets, speed and options of an air purifier. |
 | [Air purifier mini](#mini-cards) | `custom:climate-air-purifier-mini-card` | The same purifier on two lines, with a zoom to the full card. |
-| [Fan](#fan) | `custom:climate-air-fan-card` | Speed, oscillation, presets, angle, timer and options of a fan. |
+| [Fan](#fan) | `custom:climate-air-fan-card` | Speed, oscillation, presets, angle, timer and options of a fan; or a fan on a smart plug, driven over infrared. |
 | [Fan mini](#mini-cards) | `custom:climate-air-fan-mini-card` | The same fan on two lines, with a zoom to the full card. |
 | [Air conditioner](#air-conditioner) | `custom:climate-air-aircon-card` | Mode, target temperature, fan and swing, measurements and options of an air conditioner. |
 | [Air conditioner mini](#mini-cards) | `custom:climate-air-aircon-mini-card` | The same air conditioner on two lines, with a zoom to the full card. |
@@ -97,7 +99,7 @@ On narrow cards (6 columns of a Sections view), the status pill moves under the 
 
 ### Fan
 
-`custom:climate-air-fan-card` — A fan (`fan` entity) and the controls of its device.
+`custom:climate-air-fan-card` — A fan (`fan` entity) and the controls of its device, or a fan on a smart plug driven over infrared.
 
 - The speed in large, with the preset; speed slider (or one button per speed with `speed_control: buttons`) and presets (natural wind, straight wind…)
 - Animated illustration while it runs: the blades turn faster with the speed, the head swings while oscillating, and the breeze comes in gusts in a natural wind preset
@@ -106,6 +108,17 @@ On narrow cards (6 columns of a Sections view), the status pill moves under the 
 - Oscillation, ionizer, child lock, sound and indicator light toggles; oscillation angle, timer and display brightness; turn left / turn right buttons
 - Temperature and humidity chips when the fan measures them
 - **Ceiling fan**: a fan named like one (*ceiling*, *plafond*, *Decken*, *techo*…) or from a ceiling fan maker (Bond, Big Ass Fans, Modern Forms, Hunter, Lucci Air, Minka, Casablanca, Fanimation, Westinghouse) hangs from the ceiling of the header's room, set with `illustration: ceiling` (`fan` forces the standing fan). Its four blades turn with the speed and the breeze falls into the room; reversed (winter), the blades turn the other way and the air rises. Its own light (a `light` of the same device) glows under it, with a **Light** toggle and a **Reverse** toggle when the fan supports the direction; the mini card gets a round light button, even with the fan off
+
+- **Fan on a smart plug**: a fan with no smart features, plugged into a metering smart plug (Zigbee, Wi-Fi, Matter…) — set `entity` to the plug's `switch` (an `input_boolean` or a `light` work too). The plug's power sensor is found on its device (or set with `power_entity`): the fan is **Off** (plug off), **Standby** (plug on, the fan stopped below `power_threshold`) or **On** (the blades turn). With `power_speeds` (the draw of each speed), the speed is estimated from the power, read only. The header shows the plug on the wall, its LED green while it is on
+- **Fan driven over infrared**: an `ir:` block (YAML only) maps the keys of its remote — sent by a Broadlink, a Zigbee IR blaster (Tuya ZS06, Moes UFO-R11) through Zigbee2MQTT or ZHA, or any script — onto the fan's usual controls: one key per speed or *Faster* / *Slower*, the modes, oscillation, timer, the fan's own power key, and free buttons for the other keys. Infrared tells nothing back: the speed is read again from the plug's power when `power_speeds` is set, the mode and oscillation are what was last sent, tagged *assumed* (or kept by an `input_select` / `input_boolean` of yours). Each key sent plays the IR blaster's waves in the header
+
+| Fan on a smart plug | Fan on a smart plug, mini |
+|---|---|
+| <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/screenshots/fan-plug-card-dark.png"><img alt="Fan on a smart plug" src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/screenshots/fan-plug-card.png" width="400"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/screenshots/fan-plug-mini-dark.png"><img alt="Fan on a smart plug, mini card" src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/screenshots/fan-plug-mini.png" width="400"></picture> |
+
+| Fan driven over infrared | Fan driven over infrared, mini |
+|---|---|
+| <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/screenshots/fan-ir-card-dark.png"><img alt="Fan driven over infrared" src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/screenshots/fan-ir-card.png" width="400"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/screenshots/fan-ir-mini-dark.png"><img alt="Fan driven over infrared, mini card" src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/screenshots/fan-ir-mini.png" width="400"></picture> |
 
 | Ceiling fan | Ceiling fan mini |
 |---|---|
@@ -241,7 +254,7 @@ The source side changes with `source` (and its `ground_type` / `water_type` vari
 
 ## Supported integrations
 
-The cards work with **any integration** that provides air purifiers and fans as `fan` entities air conditioners and heat pumps as `climate` entities, and humidifiers, dehumidifiers and diffusers as `humidifier` entities (Xiaomi Home, Xiaomi Miio, HomeKit Device, Matter, Midea, Dyson, Daikin Onecta, Panasonic Aquarea, MELCloud, Overkiz, ViCare, myUplink…), plus the Rituals Perfume Genie whose diffuser is a `switch` and the Midea air purifiers driven by their power `switch`. Some get a specific treatment:
+The cards work with **any integration** that provides air purifiers and fans as `fan` entities air conditioners and heat pumps as `climate` entities, and humidifiers, dehumidifiers and diffusers as `humidifier` entities (Xiaomi Home, Xiaomi Miio, HomeKit Device, Matter, Midea, Dyson, Daikin Onecta, Panasonic Aquarea, MELCloud, Overkiz, ViCare, myUplink…), plus the Rituals Perfume Genie whose diffuser is a `switch`, the Midea air purifiers driven by their power `switch`, and plain fans on a metering smart plug driven over infrared. Some get a specific treatment:
 
 | Integration | What the cards add |
 |---|---|
@@ -266,6 +279,7 @@ The cards work with **any integration** that provides air purifiers and fans as 
 | <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/comfoconnect.png" alt="" width="16"> [Zehnder ComfoAir Q](https://www.home-assistant.io/integrations/comfoconnect/) (built in) and <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/comfoconnect.png" alt="" width="16"> [its custom integration](https://github.com/michaelarnauts/home-assistant-comfoconnect) (Marketplace) | ComfoAir Q350 / Q450 / Q600 on the ventilation card: the four air stream temperatures, bypass, airflow, filter days left, boost |
 | <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/duco.png" alt="" width="16"> [Duco](https://www.home-assistant.io/integrations/duco/), <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/renson.png" alt="" width="16"> [Renson](https://www.home-assistant.io/integrations/renson/), <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/vallox.png" alt="" width="16"> [Vallox](https://www.home-assistant.io/integrations/vallox/), <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/prana.png" alt="" width="16"> [Prana](https://www.home-assistant.io/integrations/prana/), <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/flow_it.png" alt="" width="16"> [Flow-it](https://www.home-assistant.io/integrations/flow_it/) (built in); Brink, Dantherm, Maico, Helty, Komfovent (Marketplace, Modbus) | Their ventilation unit on the ventilation card, its level, presets, CO₂ and humidity |
 | <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/bond.png" alt="" width="16"> [Bond](https://www.home-assistant.io/integrations/bond/), <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/baf.png" alt="" width="16"> [Big Ass Fans](https://www.home-assistant.io/integrations/baf/), <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/modern_forms.png" alt="" width="16"> [Modern Forms](https://www.home-assistant.io/integrations/modern_forms/) (built in) | Their ceiling fans with the ceiling fan illustration, the fan's light, and the forward / reverse direction |
+| <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/broadlink.png" alt="" width="16"> [Broadlink](https://www.home-assistant.io/integrations/broadlink/) (built in), [Zigbee2MQTT](https://www.zigbee2mqtt.io/) and <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/zha.png" alt="" width="16"> [ZHA](https://www.home-assistant.io/integrations/zha/) (built in) IR blasters, with any metering smart plug | A fan with no smart features: its state and speed read from the plug's power, its remote's keys (`remote.send_command`, Zigbee2MQTT's *IR code to send* `text` entity of a Tuya ZS06 / Moes UFO-R11, a script) on the fan card's controls — see [Fan on a smart plug, driven over infrared](#fan-on-a-smart-plug-driven-over-infrared) |
 
 The sensors of the device (PM2.5, temperature, humidity, filter, child lock…) are discovered from its registry, whatever the integration.
 
@@ -310,7 +324,7 @@ The purifier, fan and air conditioner cards, and their mini cards, share these o
 
 | Option | Required | Default | Description |
 |---|---|---|---|
-| `entity` | ❌ | First found | The `fan` or `climate` entity of the device; without it, the card takes the first device of its kind |
+| `entity` | ❌ | First found | The `fan` or `climate` entity of the device; without it, the card takes the first device of its kind. Fan cards: also the `switch` (or `input_boolean`, `light`) of a fan on a smart plug (see [below](#fan-on-a-smart-plug-driven-over-infrared)) |
 | `name` | ❌ | Device name | Card title |
 | `show_title` | ❌ | `true` | Show the title in the header (e.g. `false` under a section heading of your own) |
 | `show_subtitle` | ❌ | `true` | Show the subtitle under the title |
@@ -379,8 +393,8 @@ devices:
 | `show_alerts` | ❌ | `true` | Filter alerts on the purifier and air conditioner tiles (a device needing attention shows even when off, with `zoom`); `false`: none |
 | `filter_warning` | ❌ | `20` | Filter life (%) at or below which a tile shows *Replace the filter soon* (orange); at 10 % or below, *Replace the filter* (red) |
 | `exclude` | ❌ | — | Devices left out |
-| `include` | ❌ | — | `climate` or `fan` entities the card would not pick on its own (a hidden entity); a heat-only thermostat stays out unless `devices` gives it a `type` |
-| `devices` | ❌ | — | Per-device overrides: `{entity, name, icon, illustration, type, temperature_entity}`, with `type` one of `heatpump`, `aircon`, `purifier`, `humidifier`, `fan` (they win over `icons` and `illustrations`); `temperature_entity` shows a room sensor instead of an air conditioner's or heat pump's own temperature |
+| `include` | ❌ | — | `climate` or `fan` entities the card would not pick on its own (a hidden entity), or the `switch` / `input_boolean` / `light` of a fan on a smart plug (a fan); a heat-only thermostat stays out unless `devices` gives it a `type` |
+| `devices` | ❌ | — | Per-device overrides: `{entity, name, icon, illustration, type, temperature_entity}`, with `type` one of `heatpump`, `aircon`, `purifier`, `humidifier`, `fan` (they win over `icons` and `illustrations`); `temperature_entity` shows a room sensor instead of an air conditioner's or heat pump's own temperature. A fan on a smart plug (`type: fan`) also takes the options of its card — `power_entity`, `power_threshold`, `power_speeds`, `ir`, `oscillate_entity`, `mode_entity`, `power_off` (`ir`, the default, or `plug`) — for its tile (*Standby · 0.8 W*, *On · ≈ 2/3 · 26 W*) and its unfolded card |
 
 ### Air purifier
 
@@ -396,6 +410,88 @@ illustration: cylinder
 type: custom:climate-air-fan-card
 entity: fan.bedroom_fan
 ```
+
+#### Fan on a smart plug, driven over infrared
+
+A fan with no smart features: its `entity` is the smart plug it is plugged into. The plug's power tells whether the fan runs, and how fast:
+
+```yaml
+type: custom:climate-air-fan-card
+entity: switch.living_room_fan_plug
+power_speeds: [18, 26, 34]   # W drawn at speeds 1, 2 and 3 (read them on the plug's power sensor)
+```
+
+Its remote's keys, sent by an IR blaster, go in an `ir:` block. With a **Broadlink** (commands learnt with `remote.learn_command`):
+
+```yaml
+type: custom:climate-air-fan-card
+entity: switch.living_room_fan_plug
+power_speeds: [18, 26, 34]
+ir:
+  speeds:
+    - action: remote.send_command
+      target: { entity_id: remote.broadlink }
+      data: { device: fan, command: speed_1 }
+    - action: remote.send_command
+      target: { entity_id: remote.broadlink }
+      data: { device: fan, command: speed_2 }
+    - action: remote.send_command
+      target: { entity_id: remote.broadlink }
+      data: { device: fan, command: speed_3 }
+  modes:
+    normal: script.fan_mode_normal
+    natural: script.fan_mode_natural
+    sleep: script.fan_mode_sleep
+  oscillate: script.fan_swing
+  timer: script.fan_timer
+  buttons:
+    - name: Ionizer
+      icon: mdi:creation-outline
+      action: remote.send_command
+      target: { entity_id: remote.broadlink }
+      data: { device: fan, command: ion }
+```
+
+With a **Zigbee IR blaster** (Tuya ZS06, Moes UFO-R11) through **Zigbee2MQTT**: learn each key (the blaster's *Learn IR code* switch, then copy its *Learned IR code*), and send it through its *IR code to send* `text` entity:
+
+```yaml
+type: custom:climate-air-fan-card
+entity: switch.living_room_fan_plug
+power_speeds: [18, 26, 34]
+ir:
+  speed_up:
+    action: text.set_value
+    target: { entity_id: text.ir_blaster_ir_code_to_send }
+    data: { value: "<Learned IR code of Speed +>" }
+  speed_down:
+    action: text.set_value
+    target: { entity_id: text.ir_blaster_ir_code_to_send }
+    data: { value: "<Learned IR code of Speed −>" }
+  oscillate:
+    action: text.set_value
+    target: { entity_id: text.ir_blaster_ir_code_to_send }
+    data: { value: "<Learned IR code of Swing>" }
+oscillate_entity: input_boolean.living_room_fan_oscillating   # optional: keeps the assumed oscillation
+```
+
+Through **ZHA**, wrap the blaster's `zha.issue_zigbee_cluster_command` in a script per key and give the scripts (`script.fan_speed_up`).
+
+An action is either an **entity** — a `button` or `input_button` is pressed, an `automation` triggered, a `script` or `scene` turned on — or a **service call** `{ action, target, data }`.
+
+| Option | Required | Default | Description |
+|---|---|---|---|
+| `entity` | ✅ | — | The plug's `switch` (or an `input_boolean` / `light` standing for the fan) |
+| `power_entity` | ❌ | Found on the plug's device | The plug's power sensor, in W or kW (read in watts: a kW sensor's `0.026` is 26 W) |
+| `power_threshold` | ❌ | Half the lowest `power_speeds`, else `3` | Power (W, whatever the sensor's unit) above which the fan runs; below it, with the plug on, it is on **Standby** |
+| `power_speeds` | ❌ | — | YAML only: the draw (W, whatever the sensor's unit) of each speed, lowest first; the speed shown is the one whose draw is nearest (`≈ 2/3`). With speed keys (`ir.speeds`), give as many draws as keys: the number of keys is the number of speeds, a speed read above it is held at the top one, and a warning is logged in the browser console |
+| `ir` | ❌ | — | YAML only: the remote's keys (each an action, see above) — `speeds` (a list, one key per speed) and / or `speed_up` / `speed_down`, `modes` (a map: mode → key), `oscillate` (one toggle key, or `{ on: …, off: … }`), `timer`, `power` (the fan's own power key, sent by the power button while the plug is on — the plug stays on and the fan goes to **Standby**; while the plug is off, the power button turns the plug on first, as the fan cannot receive a key unpowered; an `input_boolean` entity always sends the key and follows it; the overview tile's button does the same), `buttons` (a list of `{ name, icon, action }` for the other keys) |
+| `oscillate_entity` | ❌ | — | YAML only: an `input_boolean` that keeps the assumed oscillation (turned on / off with each key, read back by the card) |
+| `mode_entity` | ❌ | — | YAML only: an `input_select` that keeps the assumed mode (its options: the `modes` keys) |
+| `power_off` | ❌ | `ir` | YAML only, with `ir.power`: `ir` (the default) or `plug`. `ir` sends the fan's power key; `plug` turns a running fan off by switching its plug off instead of sending its power key (a fan on standby is still woken by its key) |
+
+Without `power_speeds`, the speed of `ir.speeds` is the last one sent, tagged *assumed*. The mode and oscillation are always assumed (infrared tells nothing back); without helper entities they are kept while the page is open. When the plug is switched off, the fan forgets the assumed speed, mode and oscillation (those a helper entity keeps excepted). A power sensor that reads nothing (unavailable, unknown) with the plug on shows the fan **On** with an *Unavailable* power chip, its blades still. In the visual editor, the entity picker offers the fans first (every `fan` entity), then the switches and lights of metering smart plugs (a power sensor on their device, which has no other appliance; configuration and hidden entities left out), and keeps the entity set listed; `speed_control` is hidden for a fan on a smart plug (its speeds are its IR keys).
+
+**No-code alternative**: a [template fan](https://www.home-assistant.io/integrations/template/#fan) makes a `fan` entity out of the plug and the IR scripts (`turn_on` / `turn_off` on the plug, `set_percentage`, `set_preset_mode` and `set_oscillating` calling the scripts, its state from the plug's power). The card then shows it as any fan, with its speed slider and presets — at the cost of writing the template yourself.
 
 ### Air conditioner
 
@@ -631,6 +727,12 @@ Reversed for winter, its light off: the blades turn the other way and the warm a
 | Light | Dark |
 |---|---|
 | <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/screenshots/fan-ceiling-reverse.gif" alt="reversed ceiling fan animation" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/screenshots/fan-ceiling-reverse-dark.gif" alt="reversed ceiling fan animation, dark theme" width="400"> |
+
+The fan on a smart plug, driven over infrared: a key sent, the IR blaster's LED flashes and its waves reach the fan, which turns at the speed read from the plug's power, in gusts in its natural mode.
+
+| Light | Dark |
+|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/screenshots/fan-ir.gif" alt="IR fan animation" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/screenshots/fan-ir-dark.gif" alt="IR fan animation, dark theme" width="400"> |
 
 The air conditioner swings its louvres while the cooled air falls out of the vent.
 

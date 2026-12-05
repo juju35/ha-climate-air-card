@@ -14,13 +14,15 @@ export const CA_HP_OFF = /^(off|arr[eê]t|stop|aus|apagado|spento)$/i;
 export const CA_HP_IDLE = /(standby|veille|idle|repos|attente|^off$)/i;
 export const caHpIsOn = (id, state) => (id.startsWith("climate.") ? state !== "off" : !CA_HP_OFF.test(String(state ?? "").trim()));
 
-// A power sensor's reading in watts, whatever unit it reports (W by default, kW or MW scaled up). Drives the
-// "running" state of a metered heat pump and, when no COP sensor is given, the instantaneous COP.
+// A power sensor's reading in watts, whatever unit it reports (W by default; mW scaled down, kW, MW or GW scaled up).
+// The unit is compared case-sensitively: "mW" is a milliwatt, "MW" a megawatt. Drives the "running" state of a
+// metered heat pump and, when no COP sensor is given, the instantaneous COP.
+const CA_POWER_EXP = { mW: -3, kW: 3, MW: 6, GW: 9 };
 export const caPowerW = (st) => {
   const v = caNum(st);
   if (v == null) return null;
-  const u = String(st?.attributes?.unit_of_measurement || "").toLowerCase();
-  return u === "kw" ? v * 1000 : u === "mw" ? v * 1e6 : v;
+  const e = CA_POWER_EXP[String(st?.attributes?.unit_of_measurement || "").trim()] ?? 0;
+  return e < 0 ? v / 10 ** -e : v * 10 ** e;
 };
 // The default power above which a metered heat pump counts as running (watts): well under the few kW the compressor
 // draws, well above the tens of watts it idles at (the reporter's WPF 16: 39 W idle, ~5 kW running).

@@ -81,11 +81,12 @@ export class ClimateAirOverviewCard extends CaElement {
     const exclude = new Set(c.exclude || []);
     const kinds = new Map();
     for (const kind of CA_KINDS) for (const id of caFindEntities(h, kind)) kinds.set(id, kind);
-    // Added by hand (a hidden entity, say): an air conditioner as one, any other fan entity as a fan. A heat-only
+    // Added by hand (a hidden entity, say): an air conditioner as one, any other fan entity (or the smart plug of a
+    // fan: a switch, an input_boolean) as a fan. A heat-only
     // thermostat stays out (ha-heating-card shows those), unless `devices` sets its type.
     for (const id of c.include || []) {
       if (!h.states[id] || kinds.has(id)) continue;
-      const kind = caKindOf(h, id) || (id.startsWith("fan.") ? "fan" : null);
+      const kind = caKindOf(h, id) || (id.startsWith("fan.") || caIsPlug(id) ? "fan" : null);
       if (kind) kinds.set(id, kind);
     }
     for (const [id, o] of Object.entries(over)) if (CA_KINDS.includes(o.type) && h.states[id]) kinds.set(id, o.type);
@@ -213,6 +214,22 @@ export class ClimateAirOverviewCard extends CaElement {
       } else {
         item.text = [this._t("st_off"), cur != null ? temp(cur) : ""].filter(Boolean).join(" · ");
       }
+    } else if (kind === "fan" && caIsPlug(id)) {
+      // A fan on a smart plug (`devices`, or `include`): off, standby or running from the plug's power, its speed
+      // estimated from `power_speeds`, its oscillation as its card assumes it (caPlugFan, shared with the card).
+      const d = caPlugFan(h.states, id, o, this._role(id, "power"));
+      for (const x of [d.pw, o.oscillate_entity, o.mode_entity]) if (x && h.states[x]) used.push(h.states[x]);
+      const { ps, level, count } = d;
+      const running = ps.running && !d.noReading;
+      // The power in watts, whatever the sensor's unit.
+      const w = d.plugOn && d.watts != null ? `${caFmtNum(this._intlLang(), d.watts)} W` : "";
+      const pct = d.estimated ? (level / count) * 100 : 50;
+      item.on = ps.running;
+      item.text = [this._t(`st_${ps.state}`), d.estimated ? `≈ ${level}/${count}` : "", w].filter(Boolean).join(" · ");
+      item.color = ps.running ? CA_FAN_COLOR : CA_IDLE;
+      item.anim = running ? "spin" : "";
+      item.spin = caSpin(pct);
+      item.art = { running, pct, osc: running && d.oscOn, plug: true, plugOn: d.plugOn };
     } else {
       item.on = st.state === "on";
       // A fan speed given as a select (Midea) when the entity has no percentage.
@@ -392,9 +409,14 @@ export class ClimateAirOverviewCard extends CaElement {
       .map(({ x, p }) => `<g class="bfx${x.art.running ? " running" : ""}">${caBannerFx(x.kind, x.variant, p, p.x - 40)}</g>`)
       .join("");
     const devs = placed.map(({ x, p }) => caBannerDevice(x.kind, x.variant, x.art, p, `${this._uid}${x.kind}`)).join("");
+    // A fan on a smart plug: the plug on the wall at its right.
+    const plugs = placed
+      .filter(({ x, p }) => x.art.plug && !p.hang)
+      .map(({ x, p }) => caPlugArt(p.x + p.w / 2 + 17, p.x + p.w / 2, x.art.plugOn))
+      .join("");
     const scene =
       `<svg class="bscene" viewBox="0 0 ${width} 80" preserveAspectRatio="xMaxYMax meet" aria-hidden="true" focusable="false">` +
-      `<rect class="b-wall" width="${width}" height="80"/>${win}${fx}${devs}</svg>`;
+      `<rect class="b-wall" width="${width}" height="80"/>${win}${fx}${plugs}${devs}</svg>`;
     return { scene, width };
   }
 
@@ -464,6 +486,16 @@ export class ClimateAirOverviewCard extends CaElement {
     const st = this._hass.states[id];
     if (!st) return;
     const domain = id.split(".")[0];
+    // A fan on a smart plug with its own IR power key: the same as its card's power button (caPlugPowerCalls).
+    const o = (this._config.devices || []).find((d) => d?.entity === id);
+    if (o && caIsPlug(id)) {
+      const d = caPlugFan(this._hass.states, id, o, this._role(id, "power"));
+      const calls = caPlugPowerCalls(id, o, d.plugOn, d.ps.running);
+      if (calls) {
+        for (const c of calls) Promise.resolve(this._hass.callService(...c)).catch(() => {});
+        return;
+      }
+    }
     // A heat pump driven by a select (TOUG) has no on / off service: its card turns it on or off.
     if (domain === "select") {
       this._tap(id);
@@ -494,9 +526,12 @@ export class ClimateAirOverviewCard extends CaElement {
     if (!customElements.get(tag)) return;
     const el = document.createElement(tag);
     el._caId = item.id;
+    // A fan on a smart plug keeps its power and IR options from `devices`.
+    const o = (this._config.devices || []).find((d) => d?.entity === item.id) || {};
     el.setConfig({
       type: `custom:${tag}`,
       entity: item.id,
+      ...Object.fromEntries(CA_PLUG_KEYS.filter((k) => o[k] != null).map((k) => [k, o[k]])),
       ...(item.variant ? { illustration: item.variant } : {}),
       ...(this._config.language ? { language: this._config.language } : {}),
     });

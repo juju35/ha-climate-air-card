@@ -1,7 +1,7 @@
 // Records each card running as a looping GIF under screenshots/, one per distinct animation and theme.
 // Usage: npm install && npm run build && node scripts/screenshots/animation.mjs  (needs ffmpeg)
 import { animate as animateOne } from "./harness.mjs";
-import { mockHass } from "./mock.mjs";
+import { IR_FAN, mockHass } from "./mock.mjs";
 
 // Every animation is recorded twice with the same setup: <file>.gif in the light theme, <file>-dark.gif in the dark one.
 const animate = async (opts) => {
@@ -74,6 +74,18 @@ await animate({
   setup: (_s, lang) => ({
     hass: mockHass(lang, { "fan.ceiling_fan": { direction: "reverse", percentage: 33 }, "light.ceiling_fan_light": { state: "off" } }),
     config: { entity: "fan.ceiling_fan" },
+  }),
+});
+
+// A fan on a smart plug driven over infrared: a key sent, the blaster's LED flashes and its waves reach the fan, which
+// turns at the speed read from the plug's power, in its natural mode (gusts).
+await animate({
+  file: "fan-ir",
+  tag: "climate-air-fan-card",
+  setup: (_s, lang) => ({
+    hass: mockHass(lang, {}, { plug: true }),
+    config: { entity: "switch.living_room_fan_plug", power_speeds: [18, 26, 34], ir: IR_FAN },
+    open: '[data-action="irmode"][data-value="natural"]',
   }),
 });
 

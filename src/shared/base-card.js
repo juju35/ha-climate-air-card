@@ -378,7 +378,7 @@ export class CaCard extends CaElement {
     m.variant = caVariant(this._hass, kind, r.id, c.illustration);
     m.powerBtn =
       m.online && this._showPower(m)
-        ? `<button class="power${m.running ? " on" : ""}" data-action="power" title="${caEsc(this._t("power"))}" aria-label="${caEsc(this._t("power"))}"><ha-icon icon="mdi:power"></ha-icon></button>`
+        ? `<button class="power${(m.powered ?? m.running) ? " on" : ""}" data-action="power" title="${caEsc(this._t("power"))}" aria-label="${caEsc(this._t("power"))}"><ha-icon icon="mdi:power"></ha-icon></button>`
         : "";
     // The round icon's colour tells the status: an alert in red, a warning in amber, else the state's colour (grey
     // when off or offline).

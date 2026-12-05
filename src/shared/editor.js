@@ -4,10 +4,11 @@
 import { pickerDefine } from "./card-picker.js";
 import { CA_REPO, CA_VERSION } from "./core.js";
 import { caLang, caT } from "./i18n-helpers.js";
-import { caDeviceEntities, caDeviceOf, caDomain, caFindEntities } from "./device-discovery.js";
+import { caDeviceEntities, caDeviceOf, caDomain, caFindEntities, caIsMeteringPlug } from "./device-discovery.js";
 import { CA_HP_GROUND_TYPES, CA_HP_SOURCES, CA_HP_WATER_TYPES, caHeatPumpZones } from "./heat-pumps.js";
 import { CA_FILTER_REPLACE, CA_FILTER_WARNING } from "./mini-cards.js";
 import { CA_ART } from "./illustrations.js";
+import { caIsPlug } from "./plug-ir.js";
 
 // The cards whose room temperature can come from a sensor of its own (temperature_entity).
 export const CA_ROOM_SENSOR_KINDS = ["aircon", "heatpump"];
@@ -45,7 +46,7 @@ export class CaCardEditor extends HTMLElement {
   }
 
   _helpers() {
-    return ["entity", "name", "icon", "illustration", "zoom", "language", "entities", "source", "circulation_threshold", "power_threshold", "compressor_threshold", "outdoor_temp", "temperature_entity"];
+    return ["entity", "name", "icon", "illustration", "zoom", "language", "entities", "source", "circulation_threshold", "power_threshold", "power_entity", "compressor_threshold", "outdoor_temp", "temperature_entity"];
   }
 
   _schema() {
@@ -56,7 +57,7 @@ export class CaCardEditor extends HTMLElement {
     const variants = CA_ART[kind]?.variants || [];
     return [
       // A heat pump without a climate entity is driven by the select of its mode (TOUG): both domains are offered.
-      { name: "entity", selector: { entity: kind === "heatpump" ? { domain: ["climate", "select"] } : ids.length ? { include_entities: ids } : { domain } } },
+      { name: "entity", selector: { entity: this._entitySelector(kind, ids, domain) } },
       { type: "grid", name: "", schema: [{ name: "name", selector: { text: {} } }, { name: "icon", selector: { icon: {} } }] },
       // The illustration: guessed, a shape picked, or none (the classic header, `illustration: false`); and the
       // banner's day / night theme.
@@ -90,7 +91,8 @@ export class CaCardEditor extends HTMLElement {
         ],
       },
       // A fan or a purifier: its speed as a slider (default) or buttons
-      ...(["fan", "purifier"].includes(kind)
+      // (Not for a fan on a smart plug: its speeds are its IR keys.)
+      ...(["fan", "purifier"].includes(kind) && !(kind === "fan" && caIsPlug(this._config?.entity))
         ? [{ name: "speed_control", selector: { select: { mode: "dropdown", options: ["slider", "buttons"].map((v) => ({ value: v, label: caT(lang, `sc_${v}`) })) } } }]
         : []),
       ...(CA_NO_FILTER.includes(kind)
@@ -103,6 +105,13 @@ export class CaCardEditor extends HTMLElement {
             ...(this._config?.temperature_entity ? [{ name: "show_device_temperature", selector: { boolean: {} } }] : []),
           ]
         : []),
+      // A fan on a smart plug: its power sensor and its running threshold.
+      ...(kind === "fan" && caIsPlug(this._config?.entity)
+        ? [
+            { name: "power_entity", selector: { entity: { domain: "sensor", device_class: "power" } } },
+            { name: "power_threshold", selector: { number: { min: 0, step: 0.5, mode: "box", unit_of_measurement: "W" } } },
+          ]
+        : []),
       // A heat pump: its source side (the illustration), the metered running threshold and the outdoor sensor.
       ...this._heatpumpOptions(kind),
       // A multi-zone heat pump: let the user hide a room setpoint it finds among its zones (a test number, or a
@@ -110,6 +119,24 @@ export class CaCardEditor extends HTMLElement {
       ...this._zoneExclude(kind),
       ...caAdvanced(caLang(this._config, this._hass), "language", "entities"),
     ];
+  }
+
+  // The entities offered: a heat pump's climate or mode select; a fan's fan entities first (the discovered ones, then
+  // every other fan.*), then the switches and lights of metering smart plugs a fan may be plugged into, and the entity
+  // set (an input_boolean standing for the fan, set in YAML) kept listed. Never an empty list: no entity at all falls
+  // back to the fan domain.
+  _entitySelector(kind, ids, domain) {
+    if (kind === "heatpump") return { domain: ["climate", "select"] };
+    if (kind === "fan" && this._hass?.states) {
+      const h = this._hass;
+      const all = Object.keys(h.states).sort();
+      const fans = all.filter((id) => id.startsWith("fan."));
+      const plugs = all.filter((id) => caIsMeteringPlug(h, id));
+      const set = this._config?.entity && h.states[this._config.entity] ? [this._config.entity] : [];
+      const list = [...new Set([...ids, ...fans, ...plugs, ...set])];
+      return list.length ? { include_entities: list } : { domain: "fan" };
+    }
+    return ids.length ? { include_entities: ids } : { domain };
   }
 
   // The heat-pump-only options in the editor: the source illustration and its ground / water variant, the metered
@@ -158,7 +185,8 @@ export class CaCardEditor extends HTMLElement {
     this._form.hass = this._hass;
     this._form.schema = this._schema();
     this._form.computeLabel = (s) => caT(lang, `ed_${s.name}`);
-    this._form.computeHelper = (s) => (helpers.includes(s.name) ? caEditorHelper(lang, s.name) : undefined);
+    const fan = this.constructor.kind === "fan";
+    this._form.computeHelper = (s) => (helpers.includes(s.name) ? caEditorHelper(lang, fan && s.name === "power_threshold" ? "fan_power_threshold" : s.name) : undefined);
     this._form.data = this._data();
   }
 
