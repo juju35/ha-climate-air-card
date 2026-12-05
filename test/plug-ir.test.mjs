@@ -429,3 +429,15 @@ test("metering plug: hidden or configuration entities and appliance devices left
   assert.equal(lib.caIsMeteringPlug(h2, PLUG), false);
   assert.equal(lib.caIsMeteringPlug(h2, POWER), false, "a sensor is no plug");
 });
+
+test("power in watts: the unit compared case-sensitively (mW milliwatt, MW megawatt)", () => {
+  const st = (v, u) => ({ state: String(v), attributes: u ? { unit_of_measurement: u } : {} });
+  assert.equal(lib.caPowerW(st(26, "W")), 26);
+  assert.equal(lib.caPowerW(st(26)), 26);
+  assert.equal(lib.caPowerW(st(26400, "mW")), 26.4);
+  assert.equal(lib.caPowerW(st(0.5, "kW")), 500);
+  assert.equal(lib.caPowerW(st(2, "MW")), 2e6);
+  assert.equal(lib.caPowerW(st(1, "GW")), 1e9);
+  assert.equal(lib.caPowerW(st(7, "kw")), 7, "an unknown unit is read as watts");
+  assert.equal(lib.caPowerW(st("unavailable", "W")), null);
+});
