@@ -124,11 +124,16 @@ const openCard = async (browser, { tag, label, s, iconMap, setup }) => {
   return page;
 };
 
+// --disable-partial-raster: a repaint redraws whole tiles. With partial raster, only the changed area of a tile is
+// redrawn over its previous content, so anti-aliased edges depended on the frames drawn before (CI timing).
+const launch = () =>
+  chromium.launch({ args: ["--disable-partial-raster"], ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) });
+
 // Renders each shot of `shots` ({ file, theme, ... }) into screenshots/<prefix>-<file>.png.
 // `setup(shot, lang)` returns { hass, config, open? } for that shot; every shot is in English.
 export const shoot = async ({ prefix, tag, shots, setup, icons = [] }) => {
   const iconMap = iconsFor(icons);
-  const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+  const browser = await launch();
   const tmp = mkdtempSync(join(tmpdir(), "ca-shots-"));
   for (const s of shots) {
     const page = await openCard(browser, { tag, label: `${prefix}-${s.file}`, s, iconMap, setup });
@@ -156,7 +161,7 @@ export const shoot = async ({ prefix, tag, shots, setup, icons = [] }) => {
 // identical whatever the machine's speed.
 export const animate = async ({ file, tag, setup, theme = "light", icons = [], fps = 20, seconds = 3 }) => {
   const iconMap = iconsFor(icons);
-  const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+  const browser = await launch();
   const page = await openCard(browser, { tag, label: file, s: { file, theme }, iconMap, setup });
   await page.waitForTimeout(300);
   const box = await page.locator("#root").boundingBox();
