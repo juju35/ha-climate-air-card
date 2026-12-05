@@ -4,7 +4,7 @@
 import { pickerDefine } from "./card-picker.js";
 import { CA_REPO, CA_VERSION } from "./core.js";
 import { caLang, caT } from "./i18n-helpers.js";
-import { caDeviceEntities, caDeviceOf, caDomain, caFindEntities } from "./device-discovery.js";
+import { caDeviceEntities, caDeviceOf, caDomain, caFindEntities, caRoleOf } from "./device-discovery.js";
 import { CA_HP_GROUND_TYPES, CA_HP_SOURCES, CA_HP_WATER_TYPES, caHeatPumpZones } from "./heat-pumps.js";
 import { CA_FILTER_REPLACE, CA_FILTER_WARNING } from "./mini-cards.js";
 import { CA_ART } from "./illustrations.js";
@@ -91,7 +91,8 @@ export class CaCardEditor extends HTMLElement {
         ],
       },
       // A fan or a purifier: its speed as a slider (default) or buttons
-      ...(["fan", "purifier"].includes(kind)
+      // (Not for a fan on a smart plug: its speeds are its IR keys.)
+      ...(["fan", "purifier"].includes(kind) && !(kind === "fan" && caIsPlug(this._config?.entity))
         ? [{ name: "speed_control", selector: { select: { mode: "dropdown", options: ["slider", "buttons"].map((v) => ({ value: v, label: caT(lang, `sc_${v}`) })) } } }]
         : []),
       ...(CA_NO_FILTER.includes(kind)
@@ -120,12 +121,16 @@ export class CaCardEditor extends HTMLElement {
     ];
   }
 
-  // The entities offered: a heat pump's climate or mode select; a fan's fan entities and the switches and helpers a
-  // fan on a smart plug may be (an input_boolean, a light), the one set kept listed.
+  // The entities offered: a heat pump's climate or mode select; a fan's fan entities first, then the switches and
+  // lights of metering smart plugs (a power sensor on their device) a fan may be plugged into, and the entity set
+  // (an input_boolean standing for the fan, set in YAML) kept listed.
   _entitySelector(kind, ids, domain) {
     if (kind === "heatpump") return { domain: ["climate", "select"] };
     if (kind === "fan" && this._hass?.states) {
-      const plugs = Object.keys(this._hass.states).filter((id) => id.startsWith("switch.") || id.startsWith("input_boolean."));
+      const h = this._hass;
+      const plugs = Object.keys(h.states)
+        .filter((id) => (id.startsWith("switch.") || id.startsWith("light.")) && caRoleOf(h, id, "power"))
+        .sort();
       const set = caIsPlug(this._config?.entity) ? [this._config.entity] : [];
       return { include_entities: [...new Set([...ids, ...plugs, ...set])] };
     }

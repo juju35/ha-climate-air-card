@@ -366,3 +366,29 @@ test("plug fan: a light standing for the plug", () => {
   click(el, "power");
   assert.deepEqual(plain(h.calls.at(-1)), ["light", "turn_off", { entity_id: "light.fan_socket" }]);
 });
+
+test("plug fan editor: metering plugs and lights offered after the fans, no speed_control for a plug", () => {
+  const h = hass();
+  h.states["switch.lonely"] = { entity_id: "switch.lonely", state: "off", attributes: {} };
+  h.states["input_boolean.noise"] = { entity_id: "input_boolean.noise", state: "off", attributes: {} };
+  const ed = new (lib.customElements.get("climate-air-fan-card-editor"))();
+  ed.setConfig({ type: "custom:climate-air-fan-card", entity: PLUG });
+  ed.hass = h;
+  const list = ed._form.schema[0].selector.entity.include_entities;
+  assert.ok(list.includes(PLUG));
+  assert.ok(!list.includes("switch.lonely"), "a switch with no power sensor is no metering plug");
+  assert.ok(!list.includes("input_boolean.noise"));
+  assert.ok(list.indexOf("fan.bedroom_fan_fan") < list.indexOf(PLUG), "the fans first");
+  const names = ed._form.schema.flatMap((s) => (s.schema ? s.schema.map((f) => f.name) : [s.name]));
+  assert.ok(!names.includes("speed_control"));
+  // A light (or an input_boolean) set in YAML stays listed.
+  h.states["light.fan_socket"] = { entity_id: "light.fan_socket", state: "on", attributes: {} };
+  ed.setConfig({ type: "custom:climate-air-fan-card", entity: "light.fan_socket" });
+  ed.hass = { ...h };
+  assert.ok(ed._form.schema[0].selector.entity.include_entities.includes("light.fan_socket"));
+  // A plain fan keeps its speed_control.
+  const fan = new (lib.customElements.get("climate-air-fan-card-editor"))();
+  fan.setConfig({ type: "custom:climate-air-fan-card", entity: "fan.bedroom_fan_fan" });
+  fan.hass = makeHass();
+  assert.ok(fan._form.schema.some((s) => s.name === "speed_control"));
+});
