@@ -441,3 +441,20 @@ test("power in watts: the unit compared case-sensitively (mW milliwatt, MW megaw
   assert.equal(lib.caPowerW(st(7, "kw")), 7, "an unknown unit is read as watts");
   assert.equal(lib.caPowerW(st("unavailable", "W")), null);
 });
+
+test("plug fan without an IR power key: the power button follows the plug, on in standby", () => {
+  lib.CA_IR_STATE.clear();
+  for (const tag of ["climate-air-fan-card", "climate-air-fan-mini-card"]) {
+    const h = hass(0.8);
+    const el = mount(lib, tag, { entity: PLUG }, h);
+    assert.match(html(el), /class="power on" data-action="power"/, `${tag}: the plug is on`);
+    click(el, "power");
+    assert.deepEqual(plain(h.calls.at(-1)), ["switch", "turn_off", { entity_id: PLUG }]);
+  }
+  // With an IR power key, standby shows off and its key turns the fan on.
+  const h = hass(0.8);
+  const el = mount(lib, "climate-air-fan-card", { entity: PLUG, ir: { power: "button.fan_power" } }, h);
+  assert.match(html(el), /class="power" data-action="power"/);
+  click(el, "power");
+  assert.deepEqual(plain(h.calls.at(-1)), ["button", "press", { entity_id: "button.fan_power" }]);
+});

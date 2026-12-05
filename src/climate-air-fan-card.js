@@ -299,7 +299,9 @@ class ClimateAirFanCard extends CaCard {
     this._plugM = {
       state: ps.state,
       running,
-      powered: ps.running,
+      // The power button: with an IR power key it follows the fan (standby is off, its key turns it on); without one
+      // it follows the plug it toggles (standby is on, pressing turns the plug off).
+      powered: this._ir().power ? ps.running : d.plugOn,
       color: ps.running ? CA_FAN_COLOR : CA_IDLE,
       statusText: this._t(`st_${ps.state}`),
       sub: running && known ? caValueLabel(this._lang(), known) : "",
