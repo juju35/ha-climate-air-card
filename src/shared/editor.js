@@ -4,7 +4,7 @@
 import { pickerDefine } from "./card-picker.js";
 import { CA_REPO, CA_VERSION } from "./core.js";
 import { caLang, caT } from "./i18n-helpers.js";
-import { caDeviceEntities, caDeviceOf, caDomain, caFindEntities, caRoleOf } from "./device-discovery.js";
+import { caDeviceEntities, caDeviceOf, caDomain, caFindEntities, caIsMeteringPlug } from "./device-discovery.js";
 import { CA_HP_GROUND_TYPES, CA_HP_SOURCES, CA_HP_WATER_TYPES, caHeatPumpZones } from "./heat-pumps.js";
 import { CA_FILTER_REPLACE, CA_FILTER_WARNING } from "./mini-cards.js";
 import { CA_ART } from "./illustrations.js";
@@ -121,18 +121,20 @@ export class CaCardEditor extends HTMLElement {
     ];
   }
 
-  // The entities offered: a heat pump's climate or mode select; a fan's fan entities first, then the switches and
-  // lights of metering smart plugs (a power sensor on their device) a fan may be plugged into, and the entity set
-  // (an input_boolean standing for the fan, set in YAML) kept listed.
+  // The entities offered: a heat pump's climate or mode select; a fan's fan entities first (the discovered ones, then
+  // every other fan.*), then the switches and lights of metering smart plugs a fan may be plugged into, and the entity
+  // set (an input_boolean standing for the fan, set in YAML) kept listed. Never an empty list: no entity at all falls
+  // back to the fan domain.
   _entitySelector(kind, ids, domain) {
     if (kind === "heatpump") return { domain: ["climate", "select"] };
     if (kind === "fan" && this._hass?.states) {
       const h = this._hass;
-      const plugs = Object.keys(h.states)
-        .filter((id) => (id.startsWith("switch.") || id.startsWith("light.")) && caRoleOf(h, id, "power"))
-        .sort();
-      const set = caIsPlug(this._config?.entity) ? [this._config.entity] : [];
-      return { include_entities: [...new Set([...ids, ...plugs, ...set])] };
+      const all = Object.keys(h.states).sort();
+      const fans = all.filter((id) => id.startsWith("fan."));
+      const plugs = all.filter((id) => caIsMeteringPlug(h, id));
+      const set = this._config?.entity && h.states[this._config.entity] ? [this._config.entity] : [];
+      const list = [...new Set([...ids, ...fans, ...plugs, ...set])];
+      return list.length ? { include_entities: list } : { domain: "fan" };
     }
     return ids.length ? { include_entities: ids } : { domain };
   }

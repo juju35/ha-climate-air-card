@@ -392,3 +392,40 @@ test("plug fan editor: metering plugs and lights offered after the fans, no spee
   fan.hass = makeHass();
   assert.ok(fan._form.schema.some((s) => s.name === "speed_control"));
 });
+
+test("plug fan editor: every fan and the set entity listed, never an empty list, no appliance switch", () => {
+  const ed = new (lib.customElements.get("climate-air-fan-card-editor"))();
+  ed.setConfig({ type: "custom:climate-air-fan-card", entity: "fan.bedroom_fan_fan" });
+  ed.hass = makeHass();
+  const list = ed._form.schema[0].selector.entity.include_entities;
+  // Every fan, even those the fan card does not discover (a purifier, a ventilation unit).
+  for (const id of ["fan.bedroom_fan_fan", "fan.ventilation", "fan.living_room_purifier_air_purifier"]) assert.ok(list.includes(id), id);
+  // An appliance's own switches are no metering plug, though its device reports its power.
+  for (const id of ["switch.air_conditioner_eco", "switch.air_conditioner_prompt_tone", "switch.air_conditioner_screen_display", "switch.air_conditioner_self_clean", "switch.ventilation_boost"])
+    assert.ok(!list.includes(id), id);
+  // No fan discovered: the fans and the set entity (any domain) still listed.
+  const h = makeHass();
+  for (const id of Object.keys(h.states)) if (id.startsWith("fan.")) h.entities[id] = { ...h.entities[id], hidden: true };
+  h.states["input_boolean.desk_fan"] = { entity_id: "input_boolean.desk_fan", state: "off", attributes: {} };
+  const none = new (lib.customElements.get("climate-air-fan-card-editor"))();
+  none.setConfig({ type: "custom:climate-air-fan-card", entity: "input_boolean.desk_fan" });
+  none.hass = h;
+  const l2 = none._form.schema[0].selector.entity.include_entities;
+  assert.ok(l2.includes("fan.bedroom_fan_fan") && l2.includes("input_boolean.desk_fan"));
+  // Nothing at all to offer: the fan domain, not an empty include list.
+  const empty = new (lib.customElements.get("climate-air-fan-card-editor"))();
+  empty.setConfig({ type: "custom:climate-air-fan-card" });
+  empty.hass = { ...makeHass(), states: {}, entities: {}, devices: {} };
+  assert.deepEqual(plain(empty._form.schema[0].selector.entity), { domain: "fan" });
+});
+
+test("metering plug: hidden or configuration entities and appliance devices left out", () => {
+  const h = hass();
+  assert.equal(lib.caIsMeteringPlug(h, PLUG), true);
+  h.entities[PLUG] = { ...h.entities[PLUG], entity_category: "config" };
+  assert.equal(lib.caIsMeteringPlug({ ...h, states: { ...h.states } }, PLUG), false);
+  const h2 = hass();
+  h2.entities[PLUG] = { ...h2.entities[PLUG], hidden: true };
+  assert.equal(lib.caIsMeteringPlug(h2, PLUG), false);
+  assert.equal(lib.caIsMeteringPlug(h2, POWER), false, "a sensor is no plug");
+});
