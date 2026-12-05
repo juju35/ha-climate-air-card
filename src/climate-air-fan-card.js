@@ -460,9 +460,11 @@ class ClimateAirFanCard extends CaCard {
       const b = caIrButtons(ir)[Number(value)];
       if (b) this._irSend(null, caIrButtonCall(b));
     } else if (action === "power" && ir.power) {
-      // The fan's own power key instead of the plug; a helper standing for the fan follows it.
-      this._irSend(ir.power);
-      if (id.startsWith("input_boolean.")) this._call("input_boolean", "toggle", { entity_id: id });
+      // The fan's own power key, or the plug when it is off (see caPlugPowerCalls).
+      const calls = caPlugPowerCalls(id, c, this._isOn(id), !!this._plugM?.powered);
+      if (!calls) return false;
+      for (const call of calls) this._call(...call);
+      this._irTx = (this._irTx || 0) + 1;
     } else return false;
     this._update();
     return true;

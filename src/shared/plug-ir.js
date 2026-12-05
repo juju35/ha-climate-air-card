@@ -11,7 +11,7 @@ import { caPowerW } from "./heat-pumps.js";
 export const CA_PLUG_DOMAINS = ["switch", "input_boolean", "light"];
 export const caIsPlug = (id) => CA_PLUG_DOMAINS.includes(String(id || "").split(".")[0]);
 // The options of a plug fan, handed by the overview to the card it unfolds.
-export const CA_PLUG_KEYS = ["power_entity", "power_threshold", "power_speeds", "ir", "oscillate_entity", "mode_entity"];
+export const CA_PLUG_KEYS = ["power_entity", "power_threshold", "power_speeds", "ir", "oscillate_entity", "mode_entity", "power_off"];
 // The running threshold (W) of a plug fan with no `power_speeds` nor `power_threshold`: above a plug's own draw.
 export const CA_PLUG_THRESHOLD = 3;
 
@@ -145,6 +145,19 @@ export function caPlugFan(states, id, c, powerId) {
     mode: modes.includes(mode) ? mode : null,
     mismatch: !!(keys && speeds && speeds.length !== irSpeeds.length),
   };
+}
+
+// The calls of a plug fan's power button (the card's, the overview tile's) with `ir.power`, the IR key first; null
+// when the plug is just toggled. A plug that is off is turned on (the fan, unpowered, could not receive a key); a plug
+// on sends the fan's own power key and stays on (the fan goes to standby), unless `power_off: plug` turns a running
+// fan off by its plug. An input_boolean standing for the fan always sends the key and follows it.
+export function caPlugPowerCalls(id, c, plugOn, running) {
+  const ir = caIrBlock(c);
+  if (!ir.power) return null;
+  const tracker = id.startsWith("input_boolean.");
+  if (!tracker && (!plugOn || (running && c.power_off === "plug"))) return null;
+  const key = caIrCall(ir.power);
+  return [...(key ? [key] : []), ...(tracker ? [["input_boolean", "toggle", { entity_id: id }]] : [])];
 }
 
 // The smart plug on the wall at `x` (in the 80-high room), its cord down to the fan's foot at `footX`, its LED green

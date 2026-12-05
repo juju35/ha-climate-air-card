@@ -246,6 +246,41 @@ test("plug fan: a power sensor in kW is read in watts, on the card and the overv
   assert.match(html(mount(lib, "climate-air-fan-card", { entity: PLUG }, kw(hass(), 0.0008))), /class="bdev k-fan st-standby"/);
 });
 
+test("IR fan: ir.power with the plug off turns the plug on; on, it sends the key; power_off: plug cuts a running fan", () => {
+  lib.CA_IR_STATE.clear();
+  const ir = { power: "button.power" };
+  for (const tag of ["climate-air-fan-card", "climate-air-fan-mini-card"]) {
+    const off = hass(0, "off");
+    click(mount(lib, tag, { entity: PLUG, ir }, off), "power");
+    assert.deepEqual(plain(off.calls), [["switch", "turn_on", { entity_id: PLUG }]], `${tag}: the unpowered fan's plug turned on`);
+  }
+  // The plug on, the fan in standby: its own key, the plug kept on.
+  const standby = hass(0.8);
+  click(mount(lib, "climate-air-fan-card", { entity: PLUG, ir }, standby), "power");
+  assert.deepEqual(plain(standby.calls), [["button", "press", { entity_id: "button.power" }]]);
+  // Running: its key too (the fan goes to standby), unless power_off: plug.
+  const on = hass(26.4);
+  click(mount(lib, "climate-air-fan-card", { entity: PLUG, ir }, on), "power");
+  assert.deepEqual(plain(on.calls), [["button", "press", { entity_id: "button.power" }]]);
+  const cut = hass(26.4);
+  click(mount(lib, "climate-air-fan-card", { entity: PLUG, ir, power_off: "plug" }, cut), "power");
+  assert.deepEqual(plain(cut.calls), [["switch", "turn_off", { entity_id: PLUG }]]);
+  const cutStandby = hass(0.8);
+  click(mount(lib, "climate-air-fan-card", { entity: PLUG, ir, power_off: "plug" }, cutStandby), "power");
+  assert.deepEqual(plain(cutStandby.calls), [["button", "press", { entity_id: "button.power" }]], "power_off: plug still wakes a fan on standby by its key");
+  // The overview tile's toggle does the same as the card.
+  for (const [h, want] of [
+    [hass(0, "off"), ["switch", "turn_on", { entity_id: PLUG }]],
+    [hass(0.8), ["button", "press", { entity_id: "button.power" }]],
+  ]) {
+    const ov = new lib.cards["climate-air-overview-card"]();
+    ov.setConfig({ type: "custom:climate-air-overview-card", zoom: false, devices: [{ entity: PLUG, type: "fan", ir }] });
+    ov.hass = h;
+    ov._toggleDevice(PLUG);
+    assert.deepEqual(plain(h.calls.at(-1)), want);
+  }
+});
+
 test("IR fan: the plug cut, the assumed speed and mode are forgotten; faster starts from the speed read from the power", () => {
   lib.CA_IR_STATE.clear();
   const ir = { speeds: ["button.s1", "button.s2", "button.s3"], speed_up: "button.up", speed_down: "button.down", modes: { normal: "button.n", natural: "button.nat" } };

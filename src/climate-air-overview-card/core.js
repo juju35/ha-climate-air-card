@@ -486,6 +486,16 @@ export class ClimateAirOverviewCard extends CaElement {
     const st = this._hass.states[id];
     if (!st) return;
     const domain = id.split(".")[0];
+    // A fan on a smart plug with its own IR power key: the same as its card's power button (caPlugPowerCalls).
+    const o = (this._config.devices || []).find((d) => d?.entity === id);
+    if (o && caIsPlug(id)) {
+      const d = caPlugFan(this._hass.states, id, o, this._role(id, "power"));
+      const calls = caPlugPowerCalls(id, o, d.plugOn, d.ps.running);
+      if (calls) {
+        for (const c of calls) Promise.resolve(this._hass.callService(...c)).catch(() => {});
+        return;
+      }
+    }
     // A heat pump driven by a select (TOUG) has no on / off service: its card turns it on or off.
     if (domain === "select") {
       this._tap(id);
