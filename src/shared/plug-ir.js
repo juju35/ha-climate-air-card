@@ -4,6 +4,8 @@
 // (above `power_threshold`), its speed estimated from `power_speeds` — and driven over infrared by the actions of its
 // `ir:` block (a Broadlink remote, a Zigbee IR blaster such as the Tuya ZS06 or the Moes UFO-R11, a script…).
 import { caF } from "./illustrated-header.js";
+import { caUnavailable } from "./i18n-helpers.js";
+import { caPowerW } from "./heat-pumps.js";
 
 // The domains a plug fan's entity may have.
 export const CA_PLUG_DOMAINS = ["switch", "input_boolean", "light"];
@@ -93,6 +95,57 @@ export const caIrState = (id) => {
   if (!CA_IR_STATE.has(id)) CA_IR_STATE.set(id, {});
   return CA_IR_STATE.get(id);
 };
+
+// The `ir:` block of a plug fan's options, or {}.
+export const caIrBlock = (c) => (c?.ir && typeof c.ir === "object" && !Array.isArray(c.ir) ? c.ir : {});
+
+// What a plug fan does, shared by its card and its overview tile: `states` (hass.states), `id` its plug, `c` its
+// options, `powerId` the power sensor found on the plug's device (`power_entity` wins). The power is read in watts
+// whatever the sensor's unit (kW scaled up). Its plug cut, the fan forgets its assumed speed, mode and oscillation
+// (those a helper entity keeps excepted). With speed keys (`ir.speeds`), their number is the number of speeds and the
+// speed read from the power is held under it (`mismatch` tells `power_speeds` of another length).
+export function caPlugFan(states, id, c, powerId) {
+  const ir = caIrBlock(c);
+  const plugOn = states[id]?.state === "on";
+  const pw = c.power_entity || powerId;
+  const pst = pw ? states[pw] : undefined;
+  const watts = caUnavailable(pst) ? null : caPowerW(pst);
+  const speeds = caPowerSpeeds(c.power_speeds);
+  const ps = caPlugState(plugOn, watts, caPlugThreshold(c.power_threshold, speeds), speeds);
+  const mem = caIrState(id);
+  if (!plugOn) {
+    if (!c.oscillate_entity) mem.osc = false;
+    if (!c.mode_entity) mem.mode = undefined;
+    mem.speed = 0;
+  }
+  const irSpeeds = Array.isArray(ir.speeds) ? ir.speeds : [];
+  const keys = irSpeeds.length >= 2;
+  const count = keys ? irSpeeds.length : speeds?.length || irSpeeds.length;
+  const estimated = ps.level ? Math.min(ps.level, count) : 0;
+  const level = estimated || (ps.running && irSpeeds.length && mem.speed ? Math.min(mem.speed, irSpeeds.length) : 0);
+  const oscOn = !!ir.oscillate && (c.oscillate_entity ? states[c.oscillate_entity]?.state === "on" : !!mem.osc);
+  const modes = caIrModes(ir);
+  const modeSt = c.mode_entity ? states[c.mode_entity] : undefined;
+  const mode = modeSt && !caUnavailable(modeSt) ? modeSt.state : mem.mode;
+  return {
+    ir,
+    pw,
+    plugOn,
+    watts,
+    // A power sensor that reads nothing (unavailable, unknown): the plug on, the fan is told on but not drawn running.
+    noReading: plugOn && !!pw && watts == null,
+    speeds,
+    ps,
+    irSpeeds,
+    count,
+    level,
+    estimated: !!estimated,
+    oscOn,
+    modes,
+    mode: modes.includes(mode) ? mode : null,
+    mismatch: !!(keys && speeds && speeds.length !== irSpeeds.length),
+  };
+}
 
 // The smart plug on the wall at `x` (in the 80-high room), its cord down to the fan's foot at `footX`, its LED green
 // while it is on.

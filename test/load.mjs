@@ -65,7 +65,7 @@ export const load = () => {
         this.detail = init.detail;
       }
     },
-    console: { info() {} },
+    console: { info() {}, warn() {} },
     customElements: { get: (t) => registry.get(t), define: (t, c) => registry.set(t, c) },
     document: {
       createElement: (t) => (registry.has(t) ? new (registry.get(t))() : fakeNode()),
@@ -83,7 +83,7 @@ export const load = () => {
   const tags = [...CARDS, "climate-air-purifier-mini-card", "climate-air-fan-mini-card", "climate-air-aircon-mini-card", "climate-air-heatpump-mini-card", "climate-air-humidifier-mini-card", "climate-air-ventilation-mini-card"];
   return vm.runInContext(
     `${code}
-    ({ CA_I18N, CA_VALUES, caPatchAround, caT, caLang, caIntlLang, caFmtNum, caValueLabel, caKindOf, caFindEntities, caFindRole, caRoleOf, caDeviceEntities, caAirQuality, caSpin, caName, caCleanConfig, caVariant, caAdvanced, CA_PRESET_ICON, caHeatPumpZones, caVentBypass, caVentEfficiency, caPlugState, caPowerLevel, caPowerSpeeds, caPlugThreshold, caIrCall, caIrButtonCall, CA_IR_STATE, CA_ART, caPicture, caBrand, caSelectSpeed, caMideaPurifierSwitch, caIsDehumidifier, CA_VENT_NAME, CA_HP_NAME,
+    ({ CA_I18N, CA_VALUES, caPatchAround, caT, caLang, caIntlLang, caFmtNum, caValueLabel, caKindOf, caFindEntities, caFindRole, caRoleOf, caDeviceEntities, caAirQuality, caSpin, caName, caCleanConfig, caVariant, caAdvanced, CA_PRESET_ICON, caHeatPumpZones, caVentBypass, caVentEfficiency, caPlugState, caPowerLevel, caPowerSpeeds, caPlugThreshold, caIrCall, caIrButtonCall, CA_IR_STATE, caIrState, caPlugFan, console, CA_ART, caPicture, caBrand, caSelectSpeed, caMideaPurifierSwitch, caIsDehumidifier, CA_VENT_NAME, CA_HP_NAME,
        customElements, window, cards: Object.fromEntries(${JSON.stringify(tags)}.map((t) => [t, customElements.get(t)])) })`,
     ctx,
   );

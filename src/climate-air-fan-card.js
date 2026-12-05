@@ -216,8 +216,7 @@ class ClimateAirFanCard extends CaCard {
 
   // The `ir:` block of a plug fan.
   _ir() {
-    const ir = this._config.ir;
-    return ir && typeof ir === "object" && !Array.isArray(ir) ? ir : {};
+    return caIrBlock(this._config);
   }
 
   // A plug's device has nothing of a fan but its power sensor (its LED is no fan light).
@@ -279,50 +278,47 @@ class ClimateAirFanCard extends CaCard {
 
   // A plug fan: off, standby or running from the plug's power, its speed from `power_speeds` (estimated) or the last
   // IR speed sent (assumed), its mode and oscillation as last sent over IR (assumed), or as the helper entities keep
-  // them (`mode_entity`, `oscillate_entity`).
+  // them (`mode_entity`, `oscillate_entity`) — see caPlugFan.
   _plugModel(r) {
     const c = this._config;
-    const ir = this._ir();
-    const plugOn = this._isOn(r.id);
-    const pw = c.power_entity || r.ent.power;
-    const watts = this._avail(pw) ? this._num(pw) : null;
-    const speeds = caPowerSpeeds(c.power_speeds);
-    const ps = caPlugState(plugOn, watts, caPlugThreshold(c.power_threshold, speeds), speeds);
-    const mem = caIrState(r.id);
-    // Its power cut, the fan forgets its oscillation.
-    if (!plugOn && !c.oscillate_entity) mem.osc = false;
-    const irSpeeds = Array.isArray(ir.speeds) ? ir.speeds : [];
-    const count = speeds?.length || irSpeeds.length;
-    const level = ps.level || (ps.running && irSpeeds.length && mem.speed ? Math.min(mem.speed, irSpeeds.length) : 0);
-    const osc = !!ir.oscillate && (c.oscillate_entity ? this._isOn(c.oscillate_entity) : !!mem.osc);
-    const modes = caIrModes(ir);
-    const mode = c.mode_entity && this._avail(c.mode_entity) ? this._val(c.mode_entity) : mem.mode;
-    const known = modes.includes(mode) ? mode : null;
+    const d = caPlugFan(this._hass.states, r.id, c, r.ent.power);
+    const { ps, pw, level, count, oscOn: osc, mode: known } = d;
+    if (d.mismatch && this._warnedSpeeds !== c) {
+      this._warnedSpeeds = c;
+      console.warn(`climate-air-fan-card: power_speeds has ${d.speeds.length} speeds, ir.speeds ${d.irSpeeds.length}; the ${count} IR speeds are shown`);
+    }
+    // With no power reading, the fan is told on but not drawn turning.
+    const still = d.noReading;
+    const running = ps.running && !still;
     const chips = [];
-    const power = c.show_sensors && plugOn ? this._fmtSensor(pw) : null;
-    if (power != null) chips.push(this._chip("mdi:flash", power, ps.running ? "tint" : "", this._label(pw), pw));
-    if (ps.running && osc) chips.push(this._chip("mdi:arrow-oscillating", `${this._t("oscillation")} · ${this._t("assumed")}`, "tint"));
-    return {
+    // The power in watts, whatever the sensor's unit (a kW sensor's 0.026 is 26 W).
+    const power = c.show_sensors && d.plugOn && d.watts != null ? `${caFmtNum(this._intlLang(), d.watts, 1)} W` : null;
+    if (power != null) chips.push(this._chip("mdi:flash", power, running ? "tint" : "", this._label(pw), pw));
+    if (still) chips.push(this._chip("mdi:flash-off", this._t("st_unavailable"), "", this._label(pw), pw));
+    if (running && osc) chips.push(this._chip("mdi:arrow-oscillating", `${this._t("oscillation")} · ${this._t("assumed")}`, "tint"));
+    this._plugM = {
       state: ps.state,
-      running: ps.running,
+      running,
+      powered: ps.running,
       color: ps.running ? CA_FAN_COLOR : CA_IDLE,
       statusText: this._t(`st_${ps.state}`),
-      sub: ps.running && known ? caValueLabel(this._lang(), known) : "",
+      sub: running && known ? caValueLabel(this._lang(), known) : "",
       pct: level && count ? (level / count) * 100 : 50,
-      level,
+      level: running ? level : 0,
       count,
-      estimated: !!ps.level,
-      osc: ps.running && osc,
+      estimated: d.estimated,
+      osc: running && osc,
       oscOn: osc,
       preset: known,
-      natural: ps.running && /natur/i.test(known || ""),
+      natural: running && /natur/i.test(known || ""),
       chips,
       plug: true,
-      plugOn,
+      plugOn: d.plugOn,
       power,
       ir: !!c.ir,
       irTx: this._irTx || 0,
     };
+    return this._plugM;
   }
 
   // The hero's label and the compact lines both show the preset while it runs.
@@ -408,9 +404,8 @@ class ClimateAirFanCard extends CaCard {
       .map(([key, icon, v]) => `<button class="round" data-action="irstep" data-value="${v}" title="${caEsc(this._t(key))}" aria-label="${caEsc(this._t(key))}"><ha-icon icon="${icon}"></ha-icon></button>`)
       .join("");
     const sends = irSpeeds.length >= 2 || steps;
-    const unit = (speeds && this._st(c.power_entity || this._r.ent.power)?.attributes.unit_of_measurement) || "W";
     const note = speeds
-      ? `<div class="est"><ha-icon icon="${sends ? "mdi:sync" : "mdi:information-outline"}"></ha-icon><span>${caEsc(`${this._t("speed_from_power")} · ${speeds.map((w) => caFmtNum(this._intlLang(), w)).join(" / ")} ${unit}`)}</span></div>`
+      ? `<div class="est"><ha-icon icon="${sends ? "mdi:sync" : "mdi:information-outline"}"></ha-icon><span>${caEsc(`${this._t("speed_from_power")} · ${speeds.map((w) => caFmtNum(this._intlLang(), w)).join(" / ")} W`)}</span></div>`
       : "";
     const body = steps ? `<div class="row speeds">${segs}${steps}</div>` : segs;
     const speed = body ? this._irSection(this._t(speeds && !sends ? "speed_estimated" : "speed"), "mdi:speedometer", body + note, !speeds && irSpeeds.length >= 2) : "";
@@ -447,7 +442,9 @@ class ClimateAirFanCard extends CaCard {
       mem.speed = Number(value);
     } else if (action === "irstep") {
       this._irSend(ir[value === "up" ? "speed_up" : "speed_down"]);
-      if (irSpeeds.length) mem.speed = Math.min(irSpeeds.length, Math.max(1, (mem.speed || 1) + (value === "up" ? 1 : -1)));
+      // From the speed shown (read from the power, else the last one sent).
+      const from = this._plugM?.level || mem.speed || 1;
+      if (irSpeeds.length) mem.speed = Math.min(irSpeeds.length, Math.max(1, from + (value === "up" ? 1 : -1)));
     } else if (action === "irmode") {
       this._irSend(ir.modes?.[value]);
       mem.mode = value;

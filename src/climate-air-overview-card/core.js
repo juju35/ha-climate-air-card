@@ -216,21 +216,20 @@ export class ClimateAirOverviewCard extends CaElement {
       }
     } else if (kind === "fan" && caIsPlug(id)) {
       // A fan on a smart plug (`devices`, or `include`): off, standby or running from the plug's power, its speed
-      // estimated from `power_speeds`.
-      const speeds = caPowerSpeeds(o.power_speeds);
-      const pw = o.power_entity ? h.states[o.power_entity] : roleSt("power");
-      if (pw && o.power_entity) used.push(pw);
-      const watts = caUnavailable(pw) ? null : caNum(pw);
-      const plugOn = st.state === "on";
-      const ps = caPlugState(plugOn, watts, caPlugThreshold(o.power_threshold, speeds), speeds);
-      const w = plugOn && watts != null ? `${caFmtNum(this._intlLang(), watts)} ${pw.attributes.unit_of_measurement || "W"}` : "";
-      const pct = ps.level ? (ps.level / speeds.length) * 100 : 50;
+      // estimated from `power_speeds`, its oscillation as its card assumes it (caPlugFan, shared with the card).
+      const d = caPlugFan(h.states, id, o, this._role(id, "power"));
+      for (const x of [d.pw, o.oscillate_entity, o.mode_entity]) if (x && h.states[x]) used.push(h.states[x]);
+      const { ps, level, count } = d;
+      const running = ps.running && !d.noReading;
+      // The power in watts, whatever the sensor's unit.
+      const w = d.plugOn && d.watts != null ? `${caFmtNum(this._intlLang(), d.watts)} W` : "";
+      const pct = d.estimated ? (level / count) * 100 : 50;
       item.on = ps.running;
-      item.text = [this._t(`st_${ps.state}`), ps.level ? `≈ ${ps.level}/${speeds.length}` : "", w].filter(Boolean).join(" · ");
+      item.text = [this._t(`st_${ps.state}`), d.estimated ? `≈ ${level}/${count}` : "", w].filter(Boolean).join(" · ");
       item.color = ps.running ? CA_FAN_COLOR : CA_IDLE;
-      item.anim = ps.running ? "spin" : "";
+      item.anim = running ? "spin" : "";
       item.spin = caSpin(pct);
-      item.art = { running: ps.running, pct, osc: ps.running && !!caIrState(id).osc, plug: true, plugOn };
+      item.art = { running, pct, osc: running && d.oscOn, plug: true, plugOn: d.plugOn };
     } else {
       item.on = st.state === "on";
       // A fan speed given as a select (Midea) when the entity has no percentage.
