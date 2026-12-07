@@ -438,7 +438,22 @@ test("humidifier: speeds from a fan of its device, maintenance countdown, no hum
   // Off, the speeds go with the device.
   h.states["humidifier.bedroom_humidifier"] = { ...h.states["humidifier.bedroom_humidifier"], state: "off" };
   assert.doesNotMatch(html(mount(lib, "climate-air-humidifier-card", { entity: "humidifier.bedroom_humidifier" }, h)), /data-action="hfan"/);
+  // The mini card shows the alert in its compact view too.
+  assert.match(html(mount(lib, "climate-air-humidifier-mini-card", { entity: "humidifier.bedroom_humidifier" }, h)), /Maintenance due/);
   assert.equal(lib.caFanSteps({ attributes: { percentage_step: 1 } }), 0);
+  assert.equal(lib.caDaysLeft({ state: "172800000", attributes: { unit_of_measurement: "ms" } }), 2);
+  // A countdown only: a time spent cleaning or a fan without set speeds is not taken.
+  const role = (id, attributes, role) => {
+    h.states[id] = { entity_id: id, state: "5", attributes };
+    return lib.caFindRole(h, [{ entity_id: id }], role);
+  };
+  const dur = { unit_of_measurement: "min", device_class: "duration" };
+  assert.equal(role("sensor.x_last_cleaning_duration", dur, "maintenance"), undefined);
+  assert.equal(role("sensor.x_cleaning_time", dur, "maintenance"), undefined);
+  assert.equal(role("sensor.x_next_cleaning", dur, "maintenance"), "sensor.x_next_cleaning");
+  assert.equal(role("sensor.x_entretien_restant", dur, "maintenance"), "sensor.x_entretien_restant");
+  assert.equal(role("fan.x_plain", { percentage: 50 }, "speed_fan"), undefined);
+  assert.equal(role("fan.x_blower", { percentage_step: 25 }, "speed_fan"), "fan.x_blower");
   assert.equal(lib.caDaysLeft({ state: "48", attributes: { unit_of_measurement: "h" } }), 2);
 });
 

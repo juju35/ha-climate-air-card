@@ -67,7 +67,7 @@ export function caFanSteps(st) {
 }
 
 // Days left of a duration sensor (a maintenance countdown), whatever its unit; null when it reads nothing.
-const CA_DAY_UNITS = { d: 1, h: 24, min: 1440, s: 86400 };
+const CA_DAY_UNITS = { d: 1, h: 24, min: 1440, s: 86400, ms: 86400000 };
 export function caDaysLeft(st) {
   const v = caNum(st);
   if (v == null) return null;

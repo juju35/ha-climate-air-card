@@ -265,16 +265,18 @@ export const CA_ROLES = {
     avoid: /(full|plein|voll)/,
   },
   // The blower of a humidifier given as a `fan` entity of its device (Tuya Local's Venta AH510: its speeds, while the
-  // humidifier's modes are Normal / Sleep / Auto): segmented buttons from its percentage step.
-  speed_fan: { domain: "fan", test: () => true },
+  // humidifier's modes are Normal / Sleep / Auto): segmented buttons from its percentage step. Only a fan with set
+  // speeds (2 to 10 steps), so another fan of the device without them is never taken for it.
+  speed_fan: { domain: "fan", test: () => true, only: (st) => caFanSteps(st) >= 2 },
   // Days left until the device's next cleaning or service (Tuya Local's Venta « Maintenance in », in days): a chip,
-  // an alert once it reaches 0. A duration only, so a « cleaning » switch or button is never taken for it.
+  // an alert once it reaches 0. A duration only, so a « cleaning » switch or button is never taken for it; and, by its
+  // entity ID, a countdown only (« maintenance in », « next cleaning », « … remaining »), never a time spent cleaning.
   maintenance: {
     domain: "sensor",
-    keys: ["maintenance", "maintenance_in", "next_maintenance", "cleaning", "next_cleaning", "service_time"],
-    id: /(maintenance|wartung|entretien|cleaning|nettoyage|reinigung|limpieza|manutenzione|onderhoud|service)/,
+    keys: ["maintenance", "maintenance_in", "next_maintenance", "next_cleaning", "cleaning_countdown", "service_time"],
+    id: /((maintenance|wartung|entretien|cleaning|nettoyage|reinigung|limpieza|manutenzione|onderhoud|service)_(in|left|remaining|countdown|restant|avant|verbleibend|restante|rimanente)\b|(remaining|restant|verbleibend|next|prochain|nachste|proxim|until|avant).*(maintenance|wartung|entretien|cleaning|nettoyage|reinigung|limpieza|manutenzione|onderhoud|service))/,
     avoid: /filt(er|re|ro)/,
-    only: (st) => st?.attributes?.device_class === "duration" || /^(d|h|min|s)$/.test(st?.attributes?.unit_of_measurement || ""),
+    only: (st) => st?.attributes?.device_class === "duration" || /^(d|h|min|s|ms)$/.test(st?.attributes?.unit_of_measurement || ""),
   },
   // Any light of a humidifier or a diffuser (the VOCOlinc ambient light), toggled from its options.
   lamp: { domain: "light", test: () => true },
