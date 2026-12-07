@@ -88,6 +88,8 @@ export default {
     filter_dirty: "Curățați filtrul",
     filter_soon: "Înlocuiți filtrul în curând",
     filter_ok: "Filtru OK",
+    maintenance_in: "Întreținere în {n} z",
+    maintenance_due: "Întreținere necesară",
     filter_reset: "Resetați filtrul",
     filter_reset_confirm: "Atingeți din nou pentru confirmare",
     hours: "{n} h",

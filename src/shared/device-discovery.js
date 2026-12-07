@@ -264,6 +264,18 @@ export const CA_ROLES = {
     id: /(_tank$|water_level|tank_level|water_tank|water_remain|niveau_(d_)?eau|niveau_reservoir|reservoir|wasserstand|nivel_de_agua|depth|fill|cartridge|cartouche)/,
     avoid: /(full|plein|voll)/,
   },
+  // The blower of a humidifier given as a `fan` entity of its device (Tuya Local's Venta AH510: its speeds, while the
+  // humidifier's modes are Normal / Sleep / Auto): segmented buttons from its percentage step.
+  speed_fan: { domain: "fan", test: () => true },
+  // Days left until the device's next cleaning or service (Tuya Local's Venta « Maintenance in », in days): a chip,
+  // an alert once it reaches 0. A duration only, so a « cleaning » switch or button is never taken for it.
+  maintenance: {
+    domain: "sensor",
+    keys: ["maintenance", "maintenance_in", "next_maintenance", "cleaning", "next_cleaning", "service_time"],
+    id: /(maintenance|wartung|entretien|cleaning|nettoyage|reinigung|limpieza|manutenzione|onderhoud|service)/,
+    avoid: /filt(er|re|ro)/,
+    only: (st) => st?.attributes?.device_class === "duration" || /^(d|h|min|s)$/.test(st?.attributes?.unit_of_measurement || ""),
+  },
   // Any light of a humidifier or a diffuser (the VOCOlinc ambient light), toggled from its options.
   lamp: { domain: "light", test: () => true },
   // The mist intensity of a diffuser (VOCOlinc's « Spray quantity », 1 to 5; the Rituals « Perfume amount », 1 to 3).

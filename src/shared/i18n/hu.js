@@ -88,6 +88,8 @@ export default {
     filter_dirty: "Szűrőtisztítás",
     filter_soon: "Hamarosan cserélje a szűrőt",
     filter_ok: "Szűrő rendben",
+    maintenance_in: "Karbantartás {n} nap múlva",
+    maintenance_due: "Karbantartás esedékes",
     filter_reset: "Szűrő visszaállítása",
     filter_reset_confirm: "Koppintson újra a megerősítéshez",
     hours: "{n} h",

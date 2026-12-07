@@ -57,5 +57,22 @@ export function caLightGlow(lampSt) {
   return lampSt.attributes.color_mode === "color_temp" ? "#ffd9a8" : "#e040fb";
 }
 
+// The speeds of a fan entity (a humidifier's blower): 100 ÷ its `percentage_step` (3 for a step of 33.3), 0 without
+// one or for an unlikely count.
+export function caFanSteps(st) {
+  const step = Number(st?.attributes?.percentage_step);
+  if (!(step > 0)) return 0;
+  const n = Math.round(100 / step);
+  return n >= 2 && n <= 10 ? n : 0;
+}
+
+// Days left of a duration sensor (a maintenance countdown), whatever its unit; null when it reads nothing.
+const CA_DAY_UNITS = { d: 1, h: 24, min: 1440, s: 86400 };
+export function caDaysLeft(st) {
+  const v = caNum(st);
+  if (v == null) return null;
+  return v / (CA_DAY_UNITS[st.attributes.unit_of_measurement] || 1);
+}
+
 // The tank's fill in the illustration (%): its temperature between 20 and 65 °C, half full when unknown.
 export const caHpTankPct = (t) => (t == null ? 50 : Math.max(8, Math.min(100, ((t - 20) / 45) * 100)));

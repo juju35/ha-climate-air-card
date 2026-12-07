@@ -88,6 +88,8 @@ export default {
     filter_dirty: "Notīriet filtru",
     filter_soon: "Drīzumā nomainiet filtru",
     filter_ok: "Filtrs kārtībā",
+    maintenance_in: "Apkope pēc {n} d",
+    maintenance_due: "Nepieciešama apkope",
     filter_reset: "Atiestatīt filtru",
     filter_reset_confirm: "Pieskarieties vēlreiz, lai apstiprinātu",
     hours: "{n} h",

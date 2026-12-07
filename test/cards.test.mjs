@@ -403,6 +403,45 @@ test("humidifier: an empty tank stops it and flags it, on the card and the overv
   assert.match(overview({ zoom: false }, h).body, /mdi:water-off"><\/ha-icon><span>Water tank empty/);
 });
 
+test("humidifier: speeds from a fan of its device, maintenance countdown, no humidity twice (#139)", () => {
+  const h = makeHass("en", { "humidifier.bedroom_humidifier": { current_humidity: 38 } });
+  const dev = h.entities["humidifier.bedroom_humidifier"].device_id;
+  const add = (id, state, attributes = {}) => {
+    h.states[id] = { entity_id: id, state, attributes };
+    h.entities[id] = { entity_id: id, device_id: dev, platform: "tuya_local" };
+  };
+  add("fan.venta_lufter", "on", { percentage: 66, percentage_step: 100 / 3, preset_modes: [], supported_features: 49 });
+  add("sensor.venta_wartung_in", "14", { unit_of_measurement: "d", device_class: "duration" });
+  add("sensor.venta_humidity", "38", { unit_of_measurement: "%", device_class: "humidity" });
+  assert.equal(lib.caRoleOf(h, "humidifier.bedroom_humidifier", "speed_fan"), "fan.venta_lufter");
+  assert.equal(lib.caRoleOf(h, "humidifier.bedroom_humidifier", "maintenance"), "sensor.venta_wartung_in");
+  const el = mount(lib, "climate-air-humidifier-card", { entity: "humidifier.bedroom_humidifier", entities: { humidity: "sensor.venta_humidity" } }, h);
+  let out = html(el);
+  // Three speeds, the second one lit (66 %); a tap sets the fan's percentage.
+  assert.match(out, /class="seg" data-action="hfan" data-value="1"/);
+  assert.match(out, /class="seg on" data-action="hfan" data-value="2"/);
+  assert.match(out, /icon="mdi:fan-speed-3"/);
+  el._action("hfan", "3");
+  assert.deepEqual(JSON.parse(JSON.stringify(h.calls.at(-1))), ["fan", "set_percentage", { entity_id: "fan.venta_lufter", percentage: 100 }]);
+  el._action("hfan", "1");
+  assert.deepEqual(JSON.parse(JSON.stringify(h.calls.at(-1))), ["fan", "set_percentage", { entity_id: "fan.venta_lufter", percentage: 33 }]);
+  // The countdown as a chip, red once due, and the overview tile flagged.
+  assert.match(out, /mdi:wrench-clock"><\/ha-icon>Maintenance in 14 d/);
+  // The humidity sensor set by hand stays a chip; found on the device, it is not shown twice.
+  const chips = (x) => x.split('class="chips"')[1].split("</div>")[0];
+  assert.match(chips(out), /data-more-info="sensor\.venta_humidity"/);
+  assert.doesNotMatch(chips(html(mount(lib, "climate-air-humidifier-card", { entity: "humidifier.bedroom_humidifier" }, h))), /mdi:water-percent/);
+  h.states["sensor.venta_wartung_in"] = { ...h.states["sensor.venta_wartung_in"], state: "0" };
+  out = html(mount(lib, "climate-air-humidifier-card", { entity: "humidifier.bedroom_humidifier" }, h));
+  assert.match(out, /class="chip alert"[^>]*><ha-icon icon="mdi:wrench-clock"><\/ha-icon>Maintenance due/);
+  assert.match(overview({ zoom: false }, h).body, /mdi:wrench-clock"><\/ha-icon><span>Maintenance due/);
+  // Off, the speeds go with the device.
+  h.states["humidifier.bedroom_humidifier"] = { ...h.states["humidifier.bedroom_humidifier"], state: "off" };
+  assert.doesNotMatch(html(mount(lib, "climate-air-humidifier-card", { entity: "humidifier.bedroom_humidifier" }, h)), /data-action="hfan"/);
+  assert.equal(lib.caFanSteps({ attributes: { percentage_step: 1 } }), 0);
+  assert.equal(lib.caDaysLeft({ state: "48", attributes: { unit_of_measurement: "h" } }), 2);
+});
+
 test("dehumidifier and diffuser: illustration, status and label from device_class and name", () => {
   const dry = makeHass("en", { "humidifier.office_dehumidifier": { state: "on", action: "drying" }, "binary_sensor.office_dehumidifier_tank_full": { state: "on" } });
   const out = html(mount(lib, "climate-air-humidifier-card", { entity: "humidifier.office_dehumidifier" }, dry));

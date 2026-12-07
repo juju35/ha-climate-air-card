@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.25.0 - 2026-12-07
+
+### Features
+- **Humidifier fan speed from a fan entity** (#139): when the humidifier's speeds sit in a `fan` entity of its device (Tuya Local's Venta AH510, whose modes are Normal / Sleep / Auto), the humidifier card shows them as segmented buttons, one per `percentage_step` (`fan.set_percentage`), while it runs; a `speed_fan` role in `entities` sets it by hand. No *Off* button: the fan shares the humidifier's power.
+- **Maintenance countdown** (#139): a duration sensor of the device giving the days (or hours) left until its next cleaning or service (Tuya Local's Venta *Maintenance in*) shows as a *Maintenance in 14 d* chip, then a red *Maintenance due* alert at 0, on the card and the Overview tile; a `maintenance` role in `entities` sets it by hand. New labels in the 22 languages.
+
+### Fixes
+- **Humidifier**: the room humidity is no longer shown twice (in large and as a chip) when the device also has a humidity sensor; a room sensor set by hand in `entities` keeps its chip (#139).
+
 ## 2.24.0 - 2026-12-05
 
 ### Features

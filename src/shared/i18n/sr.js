@@ -88,6 +88,8 @@ export default {
     filter_dirty: "Очистите филтер",
     filter_soon: "Ускоро замените филтер",
     filter_ok: "Филтер у реду",
+    maintenance_in: "Одржавање за {n} д",
+    maintenance_due: "Потребно одржавање",
     filter_reset: "Ресетуј филтер",
     filter_reset_confirm: "Додирните поново за потврду",
     hours: "{n} h",

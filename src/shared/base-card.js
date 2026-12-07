@@ -249,7 +249,8 @@ export class CaCard extends CaElement {
     const list = caDeviceEntities(hass, deviceId).filter((e) => e.entity_id !== id);
     const over = this._config.entities || {};
     const ent = { main: id };
-    // No role takes a fan or climate entity, so the memoized whole-device lookup resolves the same as `list`.
+    // No role takes the card's own kind of entity (the humidifier's `speed_fan` is a fan of its device), so the
+    // memoized whole-device lookup resolves the same as `list`.
     for (const role of this._roles()) ent[role] = over[role] || caRoleOf(hass, id, role);
     const used = new Set(Object.values(ent));
     return { id, deviceId, list, ent, used };

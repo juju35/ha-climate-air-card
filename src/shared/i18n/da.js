@@ -88,6 +88,8 @@ export default {
     filter_dirty: "Rens filteret",
     filter_soon: "Udskift snart filteret",
     filter_ok: "Filter OK",
+    maintenance_in: "Vedligeholdelse om {n} d",
+    maintenance_due: "Vedligeholdelse påkrævet",
     filter_reset: "Nulstil filter",
     filter_reset_confirm: "Tryk igen for at bekræfte",
     hours: "{n} h",
