@@ -287,6 +287,16 @@ export class ClimateAirOverviewCard extends CaElement {
         item.alertEntity = this._role(id, level === "dirty" ? "filter_alert" : "filter");
       }
     }
+    // A humidifier whose maintenance countdown reached 0 (Tuya Local's Venta « Maintenance in »): the tile is flagged.
+    if (kind === "humidifier" && !item.alert && this._config.show_alerts !== false) {
+      const days = caDaysLeft(roleSt("maintenance"));
+      if (days != null && days <= 0) {
+        item.alert = this._t("maintenance_due");
+        item.alertLevel = "alert";
+        item.alertEntity = this._role(id, "maintenance");
+        item.alertIcon = "mdi:wrench-clock";
+      }
+    }
     return item;
   }
 

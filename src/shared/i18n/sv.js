@@ -88,6 +88,8 @@ export default {
     filter_dirty: "Rengör filtret",
     filter_soon: "Byt filtret snart",
     filter_ok: "Filter OK",
+    maintenance_in: "Underhåll om {n} d",
+    maintenance_due: "Underhåll krävs",
     filter_reset: "Återställ filter",
     filter_reset_confirm: "Tryck igen för att bekräfta",
     hours: "{n} h",

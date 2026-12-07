@@ -88,6 +88,8 @@ export default {
     filter_dirty: "Wyczyść filtr",
     filter_soon: "Wkrótce wymień filtr",
     filter_ok: "Filtr OK",
+    maintenance_in: "Konserwacja za {n} dni",
+    maintenance_due: "Konserwacja wymagana",
     filter_reset: "Zresetuj filtr",
     filter_reset_confirm: "Dotknij ponownie, aby potwierdzić",
     hours: "{n} h",

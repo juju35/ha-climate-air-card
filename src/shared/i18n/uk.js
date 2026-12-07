@@ -88,6 +88,8 @@ export default {
     filter_dirty: "Очистьте фільтр",
     filter_soon: "Незабаром замініть фільтр",
     filter_ok: "Фільтр у нормі",
+    maintenance_in: "Обслуговування через {n} дн.",
+    maintenance_due: "Потрібне обслуговування",
     filter_reset: "Скинути фільтр",
     filter_reset_confirm: "Торкніться ще раз для підтвердження",
     hours: "{n} h",

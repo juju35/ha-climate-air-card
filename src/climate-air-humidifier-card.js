@@ -314,7 +314,7 @@ class ClimateAirHumidifierCard extends CaCard {
   _roles() {
     return [
       "humidity", "temperature", "water_level", "tank_empty", "bucket_full", "filter", "filter_alert", "filter_reset", "fan_speed",
-      "lamp", "spray", "child_lock", "buzzer", "room_size", "perfume", "battery", "charging", "wifi", "cartridge",
+      "speed_fan", "maintenance", "lamp", "spray", "child_lock", "buzzer", "room_size", "perfume", "battery", "charging", "wifi", "cartridge",
     ];
   }
 
@@ -346,6 +346,13 @@ class ClimateAirHumidifierCard extends CaCard {
     }
     const filterChip = this._filterChip(filterState);
     if (filterChip) chips.push(filterChip);
+    // The days left until the next cleaning or service (Tuya Local's Venta « Maintenance in »): a chip, red once due.
+    const days = caDaysLeft(this._st(ent.maintenance));
+    if (days != null) {
+      const due = days <= 0;
+      const text = due ? this._t("maintenance_due") : this._t("maintenance_in", { n: caFmtNum(this._intlLang(), Math.ceil(days), 0) });
+      chips.push(this._chip("mdi:wrench-clock", text, due && c.show_alerts ? "alert" : "", this._label(ent.maintenance), ent.maintenance));
+    }
     // The Rituals diffuser's fragrance, and its battery with a charging icon (battery model only).
     if (this._avail(ent.perfume)) chips.push(this._chip("mdi:flower-outline", this._fmtState(ent.perfume), "", this._t("perfume"), ent.perfume));
     if (this._avail(ent.battery)) {
@@ -353,7 +360,10 @@ class ClimateAirHumidifierCard extends CaCard {
       chips.push(this._chip(charging ? "mdi:battery-charging" : "mdi:battery", this._fmtSensor(ent.battery), "", this._t("battery"), ent.battery));
     }
     if (c.show_sensors) {
-      chips.push(...this._sensorChips(ent, ["temperature", ...(a.current_humidity != null ? ["humidity"] : [])]));
+      // The humidity is already in large: a chip only for a room sensor set by hand in `entities` (the device's own
+      // humidity sensor reads what the humidifier reports, #139).
+      const roomHum = a.current_humidity != null && c.entities?.humidity ? ["humidity"] : [];
+      chips.push(...this._sensorChips(ent, ["temperature", ...roomHum]));
       if (this._avail(ent.wifi)) chips.push(this._chip("mdi:wifi", this._fmtSensor(ent.wifi), "", this._t("wifi"), ent.wifi));
     }
     const mode = hs.on && a.mode ? this._fmtAttr(r.id, "mode", a.mode) : "";
@@ -431,7 +441,23 @@ class ClimateAirHumidifierCard extends CaCard {
       sp && !caUnavailable(sp) && this._num(r.ent.spray) != null
         ? this._rangeHtml("number", r.ent.spray, m.diffuser ? "mdi:scent" : "mdi:spray", this._t(m.diffuser ? "intensity" : "spray"), Number(sp.attributes.min ?? 1), Number(sp.attributes.max ?? 5), Number(sp.attributes.step ?? 1), this._num(r.ent.spray))
         : "";
-    return this._section("", modes + target + spray) + (m.running ? this._speedSegments(r.ent.fan_speed) : "") + roomSize + light + this._options(toggles + this._switchToggles(r) + reset);
+    return this._section("", modes + target + spray) + (m.running ? this._speedSegments(r.ent.fan_speed) || this._fanSegments(r.ent.speed_fan) : "") + roomSize + light + this._options(toggles + this._switchToggles(r) + reset);
+  }
+
+  // The speeds of a fan entity of the device (Tuya Local's Venta AH510: 3 speeds, its humidifier modes being Normal /
+  // Sleep / Auto) as segmented buttons, one per `percentage_step`. No « off »: the fan shares the humidifier's power.
+  _fanSegments(id) {
+    const st = this._st(id);
+    if (!st || caUnavailable(st)) return "";
+    const n = caFanSteps(st);
+    if (n < 2) return "";
+    const step = 100 / n;
+    const pct = Number(st.attributes.percentage);
+    const cur = st.state === "on" && pct > 0 ? String(Math.max(1, Math.min(n, Math.round(pct / step)))) : "";
+    const options = Array.from({ length: n }, (_, i) => String(i + 1));
+    const icon = n <= 3 ? (o) => `mdi:fan-speed-${o}` : null;
+    const segs = this._segments("hfan", options, cur, (o) => o, icon);
+    return segs ? this._section(this._t("speed"), segs, "mdi:fan") : "";
   }
 
   // A light whose brightness or colour can change (the VOCOlinc mood light) gets its own section, usable while the
@@ -475,7 +501,10 @@ class ClimateAirHumidifierCard extends CaCard {
   _action(action, value) {
     const id = this._r.id;
     if (action === "hmode") this._call("humidifier", "set_mode", { entity_id: id, mode: value });
-    else if (action === "rsize") this._call("select", "select_option", { entity_id: this._r.ent.room_size, option: value });
+    else if (action === "hfan") {
+      const n = caFanSteps(this._st(this._r.ent.speed_fan));
+      this._call("fan", "set_percentage", { entity_id: this._r.ent.speed_fan, percentage: Math.min(100, Math.round((Number(value) * 100) / n)) });
+    } else if (action === "rsize") this._call("select", "select_option", { entity_id: this._r.ent.room_size, option: value });
     else if (action === "lcolor") {
       const data = value === "ct" ? { color_temp_kelvin: 2700 } : { rgb_color: value.split(",").map(Number) };
       this._call("light", "turn_on", { entity_id: this._r.ent.lamp, ...data });
