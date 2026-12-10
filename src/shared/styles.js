@@ -83,7 +83,7 @@ export const CA_STYLES = `${CA_ART_STYLES}
   /* A segmented control: no frame of its own, each segment the shared outline button (as ha-heating-card, ha-pool-card). */
   .segments { display: flex; gap: 4px; padding: 3px 0; }
   .seg { flex: 1; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 5px 3px; border-radius: 9px; border: 1px solid color-mix(in srgb, var(--primary-text-color, #212121) 18%, transparent); box-sizing: border-box;
-         font-size: 12px; font-weight: 500; background: none; color: var(--secondary-text-color); transition: background .2s, color .2s; }
+         font-size: 12px; font-weight: 500; background: none; color: var(--primary-text-color); transition: background .2s, color .2s; }
   .seg span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .seg ha-icon { --mdc-icon-size: 16px; flex-shrink: 0; }
   .seg.short { flex: 0 0 auto; padding: 5px 9px; }
