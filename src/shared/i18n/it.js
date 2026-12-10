@@ -260,6 +260,11 @@ export default {
     ed_power_entity: "Sensore di potenza",
     ed_power_entity_helper: "La potenza della presa; vuoto: cercato sul suo dispositivo",
     ed_fan_power_threshold_helper: "Potenza oltre la quale il ventilatore è in funzione; sotto, è in standby",
+    st_plug_on: "Presa accesa",
+    st_unknown: "Sconosciuto",
+    power_stale: "Nessuna misura recente",
+    ed_power_max_age: "Età massima della misura (s)",
+    ed_power_max_age_helper: "Secondi oltre i quali una misura di potenza non indica più che il ventilatore è in funzione (sconosciuto); vuoto o 0: nessun limite",
   },
   CA_VALUES: {
     auto: "Auto", automatic: "Automatico", manual: "Manuale", smart: "Smart", sleep: "Notte", night: "Notte", favorite: "Preferito",

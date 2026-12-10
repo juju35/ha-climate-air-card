@@ -260,6 +260,11 @@ export default {
     ed_power_entity: "Senzor de putere",
     ed_power_entity_helper: "Puterea prizei; gol: căutat pe dispozitivul ei",
     ed_fan_power_threshold_helper: "Puterea peste care ventilatorul funcționează; sub ea, este în așteptare",
+    st_plug_on: "Priză pornită",
+    st_unknown: "Necunoscut",
+    power_stale: "Nicio citire recentă",
+    ed_power_max_age: "Vechimea maximă a citirii (s)",
+    ed_power_max_age_helper: "Secunde după care o citire a puterii nu mai indică faptul că ventilatorul funcționează (necunoscut); gol sau 0: fără limită",
   },
   CA_VALUES: {
     auto: "Auto", automatic: "Automat", manual: "Manual", smart: "Inteligent", sleep: "Somn", night: "Noapte", favorite: "Favorit",

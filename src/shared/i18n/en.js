@@ -259,6 +259,11 @@ export default {
     ed_power_entity: "Power sensor",
     ed_power_entity_helper: "The plug's power; found on its device when empty",
     ed_fan_power_threshold_helper: "Power above which the fan counts as running; below it, it is on standby",
+    st_plug_on: "Plug on",
+    st_unknown: "Unknown",
+    power_stale: "No recent reading",
+    ed_power_max_age: "Maximum reading age (s)",
+    ed_power_max_age_helper: "Seconds past which a power reading no longer tells the fan runs (unknown); empty or 0: no limit",
   },
   CA_VALUES: {
     auto: "Auto", automatic: "Automatic", manual: "Manual", smart: "Smart", sleep: "Sleep", night: "Night", favorite: "Favorite",

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.26.0 - 2026-12-10
+
+### Features
+- **Fan on a smart plug — power reading freshness** (#141): with the plug on, a power reading taken before the plug was last switched (beyond a 2 s grace: a reading cached from before the relay switched off) can no longer tell the fan runs; the new `power_max_age` option (seconds or `HH:MM:SS`, in the visual editor; unset by default) also drops older readings. The fan is then **Unknown** (grey, the blades still, a *No recent reading* chip) on the full and mini cards and the Overview tile, which redraw when a reading expires; a stale reading below the threshold still tells **Standby**. A power sensor reading nothing now shows **Unknown** too, instead of *On*.
+- **Fan on an unmetered plug** (#141): with no power sensor, the plug on shows **Plug on** instead of *On*, the fan still (Home Assistant cannot confirm the motor turns), on the cards and the Overview tile. New labels in the 22 languages.
+- **Read-only cards** (#141): `show_controls: false` also hides the power button, on the mini cards and the full cards of every kind, for monitoring dashboards.
+
 ## 2.25.0 - 2026-12-07
 
 ### Features

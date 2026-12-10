@@ -260,6 +260,11 @@ export default {
     ed_power_entity: "Sensor de potência",
     ed_power_entity_helper: "A potência da tomada; vazio: procurado no seu dispositivo",
     ed_fan_power_threshold_helper: "Potência acima da qual a ventoinha funciona; abaixo, fica em espera",
+    st_plug_on: "Tomada ligada",
+    st_unknown: "Desconhecido",
+    power_stale: "Sem leitura recente",
+    ed_power_max_age: "Idade máxima da leitura (s)",
+    ed_power_max_age_helper: "Segundos após os quais uma leitura de potência deixa de indicar que a ventoinha funciona (desconhecido); vazio ou 0: sem limite",
   },
   CA_VALUES: {
     auto: "Auto", automatic: "Automático", manual: "Manual", smart: "Inteligente", sleep: "Dormir", night: "Noite", favorite: "Favorito",

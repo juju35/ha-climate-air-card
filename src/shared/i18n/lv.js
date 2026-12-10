@@ -260,6 +260,11 @@ export default {
     ed_power_entity: "Jaudas sensors",
     ed_power_entity_helper: "Kontaktligzdas jauda; tukšs: meklē tās ierīcē",
     ed_fan_power_threshold_helper: "Jauda, virs kuras ventilators darbojas; zem tās tas ir gaidstāvē",
+    st_plug_on: "Kontaktligzda ieslēgta",
+    st_unknown: "Nezināms",
+    power_stale: "Nav nesena mērījuma",
+    ed_power_max_age: "Maksimālais mērījuma vecums (s)",
+    ed_power_max_age_helper: "Sekundes, pēc kurām jaudas mērījums vairs nenorāda, ka ventilators darbojas (nezināms); tukšs vai 0: bez ierobežojuma",
   },
   CA_VALUES: {
     auto: "Auto", automatic: "Automātiski", manual: "Manuāli", smart: "Viedais", sleep: "Miegs", night: "Nakts", favorite: "Iecienītais",

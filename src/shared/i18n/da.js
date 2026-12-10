@@ -260,6 +260,11 @@ export default {
     ed_power_entity: "Effektsensor",
     ed_power_entity_helper: "Stikkets effekt; tom: findes på dets enhed",
     ed_fan_power_threshold_helper: "Effekt over hvilken ventilatoren kører; under den er den på standby",
+    st_plug_on: "Stik tændt",
+    st_unknown: "Ukendt",
+    power_stale: "Ingen nylig måling",
+    ed_power_max_age: "Maksimal alder for måling (s)",
+    ed_power_max_age_helper: "Sekunder, hvorefter en effektmåling ikke længere viser, at ventilatoren kører (ukendt); tom eller 0: ingen grænse",
   },
   CA_VALUES: {
     auto: "Auto", automatic: "Automatisk", manual: "Manuel", smart: "Smart", sleep: "Søvn", night: "Nat", favorite: "Favorit",

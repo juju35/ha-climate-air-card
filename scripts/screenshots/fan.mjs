@@ -96,6 +96,36 @@ await shoot({
   setup: (_s, lang) => ({ hass: plug(lang), config: plugFan }),
 });
 
+// The same fan when Home Assistant cannot confirm its motor turns (#141): on an unmetered plug (no power sensor), the
+// plug on shows « Plug on », the fan still; with a power reading cached from before the plug was switched back on, the
+// state is unknown. Captures: fan-plug-unmetered-card, fan-plug-unknown-card (and their -dark twins).
+const PLUG_POWER = "sensor.living_room_fan_plug_power";
+const unmetered = (lang) => {
+  const h = plug(lang);
+  delete h.states[PLUG_POWER];
+  delete h.entities[PLUG_POWER];
+  return h;
+};
+const staleReading = (lang) => {
+  const h = plug(lang);
+  h.states["switch.living_room_fan_plug"].last_changed = "2026-12-10T12:00:00Z";
+  h.states[PLUG_POWER].last_updated = "2026-12-10T11:40:00Z";
+  return h;
+};
+await shoot({
+  prefix: "fan-plug-unmetered",
+  tag: "climate-air-fan-card",
+  shots: pair("card"),
+  setup: (_s, lang) => ({ hass: unmetered(lang), config: { entity: "switch.living_room_fan_plug" } }),
+});
+
+await shoot({
+  prefix: "fan-plug-unknown",
+  tag: "climate-air-fan-card",
+  shots: pair("card"),
+  setup: (_s, lang) => ({ hass: staleReading(lang), config: plugFan }),
+});
+
 // The same fan driven over infrared by a Zigbee IR blaster (Zigbee2MQTT): its speeds, modes, oscillation, timer and a
 // free key, the natural mode just sent. Captures: fan-ir-card, fan-ir-mini (and their -dark twins).
 await shoot({

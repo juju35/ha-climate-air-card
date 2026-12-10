@@ -260,6 +260,11 @@ export default {
     ed_power_entity: "Teljesítményérzékelő",
     ed_power_entity_helper: "A konnektor teljesítménye; üresen: az eszközén keresi",
     ed_fan_power_threshold_helper: "Teljesítmény, amely felett a ventilátor jár; alatta készenlétben van",
+    st_plug_on: "Konnektor bekapcsolva",
+    st_unknown: "Ismeretlen",
+    power_stale: "Nincs friss mérés",
+    ed_power_max_age: "Mérés maximális kora (s)",
+    ed_power_max_age_helper: "Másodpercek, amelyek után egy teljesítménymérés már nem jelzi, hogy a ventilátor jár (ismeretlen); üres vagy 0: nincs korlát",
   },
   CA_VALUES: {
     auto: "Auto", automatic: "Automatikus", manual: "Kézi", smart: "Okos", sleep: "Alvás", night: "Éjszaka", favorite: "Kedvenc",

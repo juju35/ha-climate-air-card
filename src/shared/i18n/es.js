@@ -259,6 +259,11 @@ export default {
     ed_power_entity: "Sensor de potencia",
     ed_power_entity_helper: "La potencia del enchufe; vacío: se busca en su dispositivo",
     ed_fan_power_threshold_helper: "Potencia por encima de la cual el ventilador funciona; por debajo, está en espera",
+    st_plug_on: "Enchufe encendido",
+    st_unknown: "Desconocido",
+    power_stale: "Sin medición reciente",
+    ed_power_max_age: "Antigüedad máxima de la medición (s)",
+    ed_power_max_age_helper: "Segundos tras los cuales una medición de potencia ya no indica que el ventilador funciona (desconocido); vacío o 0: sin límite",
   },
   CA_VALUES: {
     auto: "Auto", automatic: "Automático", manual: "Manual", smart: "Inteligente", sleep: "Dormir", night: "Noche", favorite: "Favorito", favourite: "Favorito", silent: "Silencioso", quiet: "Silencioso", turbo: "Turbo", boost: "Boost", strong: "Fuerte", max: "Máx.", natural: "Natural", natural_wind: "Viento natural", nature: "Natural", straight: "Directo", straight_wind: "Viento directo", direct: "Directo", direct_wind: "Viento directo", standard: "Estándar", normal: "Normal", baby: "Bebé", low: "Bajo", middle: "Medio", medium: "Medio", mid: "Medio", high: "Alto", full: "Máximo", fixed: "Fijo", off: "Apagado", on: "Encendido", vertical: "Vertical", horizontal: "Horizontal", both: "Ambos", none: "Ninguno", comfort: "Confort", eco: "Eco", away: "Ausente", home: "En casa", activity: "Actividad", purifying: "Purificando", idle: "En espera", inactive: "Inactivo", purify: "Purificar",

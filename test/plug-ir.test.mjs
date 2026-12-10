@@ -28,8 +28,9 @@ test("plug fan: off, standby or running from the plug's power and the threshold"
   assert.deepEqual(plain(lib.caPlugState(false, 30, 3, null)), { state: "off", running: false, level: 0 });
   assert.deepEqual(plain(lib.caPlugState(true, 0.8, 3, null)), { state: "standby", running: false, level: 0 });
   assert.deepEqual(plain(lib.caPlugState(true, 3, 3, null)), { state: "on", running: true, level: 0 });
-  // No power reading: a plug on is a fan running.
-  assert.deepEqual(plain(lib.caPlugState(true, null, 3, null)), { state: "on", running: true, level: 0 });
+  // No valid reading: unknown with a power sensor, plug on without one — never running (#141).
+  assert.deepEqual(plain(lib.caPlugState(true, null, 3, null)), { state: "unknown", running: false, level: 0 });
+  assert.deepEqual(plain(lib.caPlugState(true, null, 3, null, false)), { state: "plug_on", running: false, level: 0 });
   // The threshold: as set, else half the lowest speed's draw, else 3 W.
   assert.equal(lib.caPlugThreshold(5, [18, 26, 34]), 5);
   assert.equal(lib.caPlugThreshold("0", null), 0);
@@ -321,19 +322,19 @@ test("IR fan: speed keys and power_speeds of different lengths count the IR spee
   }
 });
 
-test("plug fan: a power sensor reading nothing tells On without the blades turning", () => {
+test("plug fan: a power sensor reading nothing tells Unknown, grey, without the blades turning", () => {
   lib.CA_IR_STATE.clear();
   const out = html(mount(lib, "climate-air-fan-card", { entity: PLUG, power_speeds: [18, 26, 34] }, hass("unavailable")));
-  assert.match(out, /class="bdev k-fan st-on"/);
-  assert.doesNotMatch(out, /k-fan st-on running/);
-  assert.match(out, /<span class="state-big">On<\/span>/);
+  assert.match(out, /class="bdev k-fan st-unknown"/);
+  assert.doesNotMatch(out, /k-fan st-unknown running/);
+  assert.match(out, /<span class="state-big">Unknown<\/span>/);
   assert.match(out, /<ha-icon icon="mdi:flash-off"><\/ha-icon>Unavailable/);
   assert.match(out, /class="power on"/, "the power button still tells the plug is on");
   const ov = new lib.cards["climate-air-overview-card"]();
   ov.setConfig({ type: "custom:climate-air-overview-card", zoom: false, devices: [{ entity: PLUG, type: "fan" }] });
   ov.hass = hass("unknown");
   const tile = part(ov, ".body").innerHTML;
-  assert.match(tile, /title="Living room fan — On"/);
+  assert.match(tile, /title="Living room fan — Unknown"/);
   assert.doesNotMatch(tile, /data-id="switch\.living_room_fan_plug"[^>]*class="[^"]*spin/);
 });
 
@@ -457,4 +458,136 @@ test("plug fan without an IR power key: the power button follows the plug, on in
   assert.match(html(el), /class="power" data-action="power"/);
   click(el, "power");
   assert.deepEqual(plain(h.calls.at(-1)), ["button", "press", { entity_id: "button.fan_power" }]);
+});
+
+// #141: the power reading's freshness, a plug fan with no power sensor, and read-only cards.
+const iso = (ms) => new Date(ms).toISOString();
+// The plug switched on at `on`, its power read at `read` (ms since the epoch).
+const timed = (watts, on, read) => {
+  const h = hass(watts);
+  h.states[PLUG].last_changed = iso(on);
+  h.states[POWER].last_updated = iso(read);
+  return h;
+};
+
+test("power reading: durations, and a reading stale before the plug's switch or past its maximum age", () => {
+  assert.equal(lib.caDurationS(300), 300);
+  assert.equal(lib.caDurationS("300"), 300);
+  assert.equal(lib.caDurationS("00:05:00"), 300);
+  assert.equal(lib.caDurationS("5:00"), 300);
+  assert.equal(lib.caDurationS({ minutes: 5 }), 300);
+  assert.equal(lib.caDurationS(0), null, "0 is no limit");
+  assert.equal(lib.caDurationS(""), null);
+  assert.equal(lib.caDurationS("soon"), null);
+  const now = Date.parse("2026-12-10T12:00:00Z");
+  const plug = { last_changed: iso(now - 60_000) };
+  const at = (ms, extra = {}) => ({ last_updated: iso(ms), ...extra });
+  // Before the switch (beyond the grace) is stale; within the grace (one report, the power written first) is fresh.
+  assert.equal(lib.caPlugReading(at(now - 600_000), plug, null, now).stale, true);
+  assert.equal(lib.caPlugReading(at(now - 61_000), plug, null, now).stale, false);
+  assert.equal(lib.caPlugReading(at(now - 30_000), plug, null, now).stale, false);
+  // last_reported wins over last_updated.
+  assert.equal(lib.caPlugReading(at(now - 600_000, { last_reported: iso(now - 10_000) }), plug, null, now).stale, false);
+  // The maximum age, and when a fresh reading expires.
+  assert.deepEqual(plain(lib.caPlugReading(at(now - 30_000), plug, 20, now)), { stale: true, expires: null });
+  assert.deepEqual(plain(lib.caPlugReading(at(now - 10_000), plug, 20, now)), { stale: false, expires: now + 10_000 });
+  // Unknown times count as fresh.
+  assert.equal(lib.caPlugReading({}, plug, 20, now).stale, false);
+});
+
+test("plug fan: a cached reading from before the plug's switch tells Unknown, not On; fresh again, On", () => {
+  lib.CA_IR_STATE.clear();
+  const now = Date.now();
+  const cfg = { entity: PLUG, power_threshold: 5 };
+  // The 40 W read before the relay switched off, the plug turned back on a minute ago.
+  const el = mount(lib, "climate-air-fan-card", cfg, timed(40, now - 60_000, now - 600_000));
+  let out = html(el);
+  assert.match(out, /class="bdev k-fan st-unknown"/);
+  assert.match(out, /<span class="state-big">Unknown<\/span>/);
+  assert.match(out, /<ha-icon icon="mdi:flash-off"><\/ha-icon>No recent reading/);
+  assert.doesNotMatch(out, /40 W/);
+  assert.match(out, /class="power on"/, "the plug is on");
+  // The sensor reports again after the switch.
+  el.hass = timed(40, now - 60_000, now - 1000);
+  out = html(el);
+  assert.match(out, /class="bdev k-fan st-on running"/);
+  assert.match(out, /40 W/);
+  // A stale reading under the threshold still tells standby (a plug at 0 W switched on sends no new state).
+  const sb = html(mount(lib, "climate-air-fan-card", cfg, timed(0, now - 60_000, now - 600_000)));
+  assert.match(sb, /<span class="state-big">Standby<\/span>/);
+  // The overview tile and the mini card agree, translated.
+  const ov = new lib.cards["climate-air-overview-card"]();
+  ov.setConfig({ type: "custom:climate-air-overview-card", zoom: false, devices: [{ entity: PLUG, type: "fan", power_threshold: 5 }] });
+  ov.hass = timed(40, now - 60_000, now - 600_000);
+  assert.match(part(ov, ".body").innerHTML, /title="Living room fan — Unknown"/);
+  const fr = makeHass("fr", { [PLUG]: { state: "on" }, [POWER]: { state: 40 } }, { plug: true });
+  fr.states[PLUG].last_changed = iso(now - 60_000);
+  fr.states[POWER].last_updated = iso(now - 600_000);
+  const mini = html(mount(lib, "climate-air-fan-mini-card", cfg, fr));
+  assert.match(mini, /Inconnu/);
+  assert.match(mini, /Pas de mesure récente/);
+});
+
+test("plug fan: power_max_age — an old reading tells Unknown, the card redrawn when the shown one expires", async () => {
+  lib.CA_IR_STATE.clear();
+  const now = Date.now();
+  const cfg = { entity: PLUG, power_threshold: 5, power_max_age: 300 };
+  assert.match(html(mount(lib, "climate-air-fan-card", cfg, timed(40, now - 3_600_000, now - 400_000))), /<span class="state-big">Unknown<\/span>/);
+  // A reading about to expire: running now, redrawn Unknown once past the age with no new state.
+  const el = mount(lib, "climate-air-fan-card", { ...cfg, power_max_age: "00:10:00" }, timed(40, now - 3_600_000, now - 599_900));
+  assert.match(html(el), /k-fan st-on running/);
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  assert.match(html(el), /<span class="state-big">Unknown<\/span>/);
+  // Without power_max_age, the same reading is fresh (after the switch).
+  assert.match(html(mount(lib, "climate-air-fan-card", { entity: PLUG, power_threshold: 5 }, timed(40, now - 3_600_000, now - 400_000))), /k-fan st-on running/);
+  const d = lib.caPlugFan(timed(40, now - 3_600_000, now - 100_000).states, PLUG, cfg, POWER, now);
+  assert.equal(d.ps.state, "on");
+  assert.equal(d.expires, now + 200_000);
+  // The editor offers it once a plug is set, in seconds.
+  const ed = new (lib.customElements.get("climate-air-fan-card-editor"))();
+  ed.setConfig({ type: "custom:climate-air-fan-card", entity: PLUG });
+  ed.hass = hass();
+  assert.ok(ed._form.schema.some((s) => s.name === "power_max_age"));
+  assert.match(ed._form.computeHelper({ name: "power_max_age" }), /no longer tells the fan runs/);
+  // The overview hands it to the card it unfolds.
+  assert.ok(lib.CA_PLUG_KEYS.includes("power_max_age"));
+});
+
+test("plug fan with no power sensor: Plug on, not running, the illustration still, in every language", () => {
+  lib.CA_IR_STATE.clear();
+  const id = "switch.unmetered_fan_plug";
+  const h = hass();
+  h.states[id] = { entity_id: id, state: "on", attributes: { friendly_name: "Unmetered fan" } };
+  const out = html(mount(lib, "climate-air-fan-card", { entity: id }, h));
+  assert.match(out, /class="bdev k-fan st-plug_on"/);
+  assert.doesNotMatch(out, /k-fan st-plug_on running/);
+  assert.match(out, /<span class="state-big">Plug on<\/span>/);
+  assert.match(out, /class="b-plugw plug-on"/, "the plug's LED is on");
+  assert.match(out, /class="power on"/);
+  assert.doesNotMatch(out, /flash-off/, "no power sensor: no unavailable chip");
+  const ov = new lib.cards["climate-air-overview-card"]();
+  ov.setConfig({ type: "custom:climate-air-overview-card", zoom: false, include: [id], devices: [{ entity: id, type: "fan" }] });
+  ov.hass = h;
+  const tile = part(ov, ".body").innerHTML;
+  assert.match(tile, /title="Unmetered[^"]* — Plug on"/);
+  assert.doesNotMatch(tile, /data-id="switch\.unmetered_fan_plug"[^>]*class="[^"]*spin/);
+  // Translated everywhere, never the English text.
+  for (const lang of Object.keys(lib.CA_I18N).filter((l) => l !== "en")) {
+    for (const key of ["st_plug_on", "st_unknown", "power_stale", "ed_power_max_age", "ed_power_max_age_helper"]) {
+      assert.ok(lib.caT(lang, key) && lib.caT(lang, key) !== lib.caT("en", key), `${lang}.${key}`);
+    }
+  }
+});
+
+test("show_controls: false makes the cards read-only — no power button on the mini card nor the full card", () => {
+  lib.CA_IR_STATE.clear();
+  for (const tag of ["climate-air-fan-mini-card", "climate-air-fan-card"]) {
+    for (const entity of [PLUG, "fan.bedroom_fan_fan"]) {
+      const ro = html(mount(lib, tag, { entity, show_controls: false }, hass()));
+      assert.doesNotMatch(ro, /data-action="power"/, `${tag} ${entity}`);
+      assert.match(html(mount(lib, tag, { entity }, hass())), /data-action="power"/, `${tag} ${entity}: shown by default`);
+    }
+  }
+  // The other device cards follow.
+  assert.doesNotMatch(html(mount(lib, "climate-air-purifier-mini-card", { show_controls: false }, hass())), /data-action="power"/);
 });

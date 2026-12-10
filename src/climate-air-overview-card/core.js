@@ -220,11 +220,14 @@ export class ClimateAirOverviewCard extends CaElement {
       const d = caPlugFan(h.states, id, o, this._role(id, "power"));
       for (const x of [d.pw, o.oscillate_entity, o.mode_entity]) if (x && h.states[x]) used.push(h.states[x]);
       const { ps, level, count } = d;
-      const running = ps.running && !d.noReading;
+      const running = ps.running;
       // The power in watts, whatever the sensor's unit.
       const w = d.plugOn && d.watts != null ? `${caFmtNum(this._intlLang(), d.watts)} W` : "";
       const pct = d.estimated ? (level / count) * 100 : 50;
-      item.on = ps.running;
+      // Unknown (no fresh reading) or plug on (no power sensor): listed with the devices on, grey and still.
+      item.on = ps.running || ps.state === "unknown" || ps.state === "plug_on";
+      // A reading that turns stale by its age (power_max_age) redraws the tiles then.
+      if (d.expires) this._expires = Math.min(this._expires ?? Infinity, d.expires);
       item.text = [this._t(`st_${ps.state}`), d.estimated ? `≈ ${level}/${count}` : "", w].filter(Boolean).join(" · ");
       item.color = ps.running ? CA_FAN_COLOR : CA_IDLE;
       item.anim = running ? "spin" : "";
@@ -305,7 +308,17 @@ export class ClimateAirOverviewCard extends CaElement {
     if (!this._config || !this._hass || !this.shadowRoot) return;
     if (this._held()) return;
     const c = this._config;
+    this._expires = null;
     const all = this._collect();
+    clearTimeout(this._ageTimer);
+    if (this._expires)
+      this._ageTimer = setTimeout(
+        () => {
+          this._sig = null;
+          this._render();
+        },
+        Math.max(0, this._expires - Date.now()) + 50,
+      );
     // The detail button switches between the devices on or needing attention and every device; `show_all` starts
     // on every device (the button then keeps only the others), `zoom: false` shows every device with no button.
     const compact = c.zoom !== false && (c.show_all ? !!this._zoomed : !this._zoomed);

@@ -260,6 +260,11 @@ export default {
     ed_power_entity: "Snímač príkonu",
     ed_power_entity_helper: "Príkon zásuvky; prázdne: hľadá sa na jej zariadení",
     ed_fan_power_threshold_helper: "Príkon, nad ktorým ventilátor beží; pod ním je v pohotovosti",
+    st_plug_on: "Zásuvka zapnutá",
+    st_unknown: "Neznámy",
+    power_stale: "Žiadne nedávne meranie",
+    ed_power_max_age: "Maximálny vek merania (s)",
+    ed_power_max_age_helper: "Sekundy, po ktorých meranie príkonu už neukazuje, že ventilátor beží (neznámy); prázdne alebo 0: bez obmedzenia",
   },
   CA_VALUES: {
     auto: "Auto", automatic: "Automatický", manual: "Manuálny", smart: "Inteligentný", sleep: "Spánok", night: "Noc", favorite: "Obľúbený",

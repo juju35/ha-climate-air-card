@@ -260,6 +260,11 @@ export default {
     ed_power_entity: "Senzor moči",
     ed_power_entity_helper: "Moč vtičnice; prazno: poišče se na njeni napravi",
     ed_fan_power_threshold_helper: "Moč, nad katero ventilator deluje; pod njo je v pripravljenosti",
+    st_plug_on: "Vtičnica vklopljena",
+    st_unknown: "Neznano",
+    power_stale: "Ni nedavne meritve",
+    ed_power_max_age: "Največja starost meritve (s)",
+    ed_power_max_age_helper: "Sekunde, po katerih meritev moči ne kaže več, da ventilator deluje (neznano); prazno ali 0: brez omejitve",
   },
   CA_VALUES: {
     auto: "Samodejno", automatic: "Samodejno", manual: "Ročno", smart: "Pametno", sleep: "Spanje", night: "Noč", favorite: "Priljubljeno",

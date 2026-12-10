@@ -287,21 +287,34 @@ class ClimateAirFanCard extends CaCard {
       this._warnedSpeeds = c;
       console.warn(`climate-air-fan-card: power_speeds has ${d.speeds.length} speeds, ir.speeds ${d.irSpeeds.length}; the ${count} IR speeds are shown`);
     }
-    // With no power reading, the fan is told on but not drawn turning.
-    const still = d.noReading;
-    const running = ps.running && !still;
+    const running = ps.running;
+    // Plug on with no valid reading (unknown) or no power sensor (plug on): the plug is on, the motor unconfirmed.
+    const unsure = ps.state === "unknown" || ps.state === "plug_on";
     const chips = [];
     // The power in watts, whatever the sensor's unit (a kW sensor's 0.026 is 26 W).
     const power = c.show_sensors && d.plugOn && d.watts != null ? `${caFmtNum(this._intlLang(), d.watts, 1)} W` : null;
     if (power != null) chips.push(this._chip("mdi:flash", power, running ? "tint" : "", this._label(pw), pw));
-    if (still) chips.push(this._chip("mdi:flash-off", this._t("st_unavailable"), "", this._label(pw), pw));
+    // Unknown: the power sensor reads nothing, or its last reading is stale (before the plug's switch, too old).
+    const why = ps.state === "unknown" ? this._t(d.stale ? "power_stale" : "st_unavailable") : "";
+    if (why) chips.push(this._chip("mdi:flash-off", why, "", this._label(pw), pw));
     if (running && osc) chips.push(this._chip("mdi:arrow-oscillating", `${this._t("oscillation")} · ${this._t("assumed")}`, "tint"));
+    // A reading that turns stale by its age (power_max_age) redraws the card then.
+    clearTimeout(this._ageTimer);
+    if (d.expires)
+      this._ageTimer = setTimeout(
+        () => {
+          this._sig = null;
+          this._update();
+        },
+        Math.max(0, d.expires - Date.now()) + 50,
+      );
     this._plugM = {
       state: ps.state,
       running,
       // The power button: with an IR power key it follows the fan (standby is off, its key turns it on); without one
       // it follows the plug it toggles (standby is on, pressing turns the plug off).
-      powered: this._ir().power ? ps.running : d.plugOn,
+      // Unknown or plug on (the motor unconfirmed), it follows the plug.
+      powered: this._ir().power && !unsure ? ps.running : d.plugOn,
       color: ps.running ? CA_FAN_COLOR : CA_IDLE,
       statusText: this._t(`st_${ps.state}`),
       sub: running && known ? caValueLabel(this._lang(), known) : "",
@@ -316,6 +329,7 @@ class ClimateAirFanCard extends CaCard {
       chips,
       plug: true,
       plugOn: d.plugOn,
+      why,
       power,
       ir: !!c.ir,
       irTx: this._irTx || 0,
@@ -498,6 +512,9 @@ class ClimateAirFanCard extends CaCard {
     if (m.running && m.level) lines.push(caBar(m.pct, `${m.estimated ? "≈ " : ""}${m.level}/${m.count}`, "mdi:fan"));
     const parts = [m.power, m.sub, m.state === "standby" ? m.statusText : ""].filter(Boolean);
     if (parts.length) lines.push(caLine(m.power ? "mdi:flash" : "mdi:tune-variant", parts.join(" · ")));
+    // Unknown: why (the power sensor unavailable, its reading stale); with no power sensor, the plug on told.
+    if (m.why) lines.push(caLine("mdi:flash-off", m.why));
+    if (m.state === "plug_on") lines.push(caLine("mdi:power-plug", m.statusText));
     return lines.join("");
   }
 

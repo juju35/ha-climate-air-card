@@ -259,6 +259,11 @@ export default {
     ed_power_entity: "Senzor snage",
     ed_power_entity_helper: "Snaga utičnice; prazno: traži se na njenom uređaju",
     ed_fan_power_threshold_helper: "Snaga iznad koje ventilator radi; ispod nje je u pripravnosti",
+    st_plug_on: "Utičnica uključena",
+    st_unknown: "Nepoznato",
+    power_stale: "Nema nedavnog očitavanja",
+    ed_power_max_age: "Maksimalna starost očitavanja (s)",
+    ed_power_max_age_helper: "Sekunde nakon kojih očitavanje snage više ne pokazuje da ventilator radi (nepoznato); prazno ili 0: bez ograničenja",
   },
   CA_VALUES: {
     auto: "Auto", automatic: "Automatski", manual: "Manuelno", smart: "Pametno", sleep: "Spavanje", night: "Noć", favorite: "Omiljeno",

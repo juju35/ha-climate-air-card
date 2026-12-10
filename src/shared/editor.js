@@ -46,7 +46,7 @@ export class CaCardEditor extends HTMLElement {
   }
 
   _helpers() {
-    return ["entity", "name", "icon", "illustration", "zoom", "language", "entities", "source", "circulation_threshold", "power_threshold", "power_entity", "compressor_threshold", "outdoor_temp", "temperature_entity"];
+    return ["entity", "name", "icon", "illustration", "zoom", "language", "entities", "source", "circulation_threshold", "power_threshold", "power_entity", "power_max_age", "compressor_threshold", "outdoor_temp", "temperature_entity"];
   }
 
   _schema() {
@@ -105,11 +105,12 @@ export class CaCardEditor extends HTMLElement {
             ...(this._config?.temperature_entity ? [{ name: "show_device_temperature", selector: { boolean: {} } }] : []),
           ]
         : []),
-      // A fan on a smart plug: its power sensor and its running threshold.
+      // A fan on a smart plug: its power sensor, its running threshold and the age past which a reading is stale.
       ...(kind === "fan" && caIsPlug(this._config?.entity)
         ? [
             { name: "power_entity", selector: { entity: { domain: "sensor", device_class: "power" } } },
             { name: "power_threshold", selector: { number: { min: 0, step: 0.5, mode: "box", unit_of_measurement: "W" } } },
+            { name: "power_max_age", selector: { number: { min: 0, step: 1, mode: "box", unit_of_measurement: "s" } } },
           ]
         : []),
       // A heat pump: its source side (the illustration), the metered running threshold and the outdoor sensor.
