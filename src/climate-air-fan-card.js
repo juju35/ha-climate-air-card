@@ -558,7 +558,6 @@ class ClimateAirFanCard extends CaCard {
     .rot { display: flex; gap: 6px; }
     .row.speeds > .segments { flex: 1; min-width: 0; }
     .segments.ro .seg:disabled { opacity: 1; cursor: default; }
-    .segments.ro .seg.on { box-shadow: none; background: color-mix(in srgb, var(--ca-color) 16%, transparent); }
     .est { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 11px; color: var(--secondary-text-color); }
     .est ha-icon { --mdc-icon-size: 13px; flex: none; }
     .est span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

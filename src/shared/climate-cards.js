@@ -291,8 +291,8 @@ export class CaClimateCard extends CaCard {
     .tval { font-size: 30px; font-weight: 400; line-height: 1.1; color: var(--primary-text-color); font-variant-numeric: tabular-nums; white-space: nowrap; }
     .tval small { font-size: 14px; color: var(--secondary-text-color); }
     .tl { font-size: 11px; color: var(--secondary-text-color); text-transform: uppercase; letter-spacing: .04em; }
-    .stepper .round { width: 44px; height: 44px; background: color-mix(in srgb, var(--ca-color) 16%, transparent); color: var(--ca-color); }
-    .stepper .round:hover:not(:disabled) { background: color-mix(in srgb, var(--ca-color) 24%, transparent); }
+    /* The − / + steppers: the shared outline button, its icon in the accent (what it changes). */
+    .stepper .round { width: 44px; height: 44px; } .stepper .round ha-icon { color: var(--ca-color); }
     ha-card.mini .round[data-action=temp] { width: 36px; height: 36px; }
     /* Narrow cards (inner width): the target stepper tightens so its buttons stay inside the card. */
     @container (max-width: 230px) { .stepper { gap: 8px; } .tv { min-width: 0; } }
