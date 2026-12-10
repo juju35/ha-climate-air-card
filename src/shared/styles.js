@@ -36,7 +36,7 @@ export const CA_STYLES = `${CA_ART_STYLES}
      rest, a light accent tint on hover; on, the outline, the icon and the text in the accent colour. border-box sizing
      (and 1 px less padding) keeps every button's size with the outline. */
   .power { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex: none;
-           background: transparent; border: 1px solid color-mix(in srgb, var(--primary-text-color, #212121) 18%, transparent); box-sizing: border-box; color: var(--secondary-text-color); }
+           background: transparent; border: 1px solid color-mix(in srgb, var(--primary-text-color, #212121) 18%, transparent); box-sizing: border-box; color: var(--primary-text-color); }
   .zoom { all: unset; flex: none; cursor: pointer; width: 24px; height: 24px; margin: -4px -4px -4px 0; border-radius: 50%;
           display: grid; place-items: center; color: var(--secondary-text-color); }
   .zoom ha-icon { --mdc-icon-size: 16px; }
@@ -80,8 +80,9 @@ export const CA_STYLES = `${CA_ART_STYLES}
   .section-title { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; text-transform: uppercase;
                    letter-spacing: .04em; color: var(--secondary-text-color); }
   .section-title ha-icon { --mdc-icon-size: 16px; flex-shrink: 0; }
-  .segments { display: flex; gap: 4px; padding: 2px; border-radius: 12px; background: transparent; border: 1px solid color-mix(in srgb, var(--primary-text-color, #212121) 18%, transparent); box-sizing: border-box; }
-  .seg { flex: 1; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 5px 3px; border-radius: 9px; border: 1px solid transparent;
+  /* A segmented control: no frame of its own, each segment the shared outline button (as ha-heating-card, ha-pool-card). */
+  .segments { display: flex; gap: 4px; padding: 3px 0; }
+  .seg { flex: 1; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 5px 3px; border-radius: 9px; border: 1px solid color-mix(in srgb, var(--primary-text-color, #212121) 18%, transparent); box-sizing: border-box;
          font-size: 12px; font-weight: 500; background: none; color: var(--secondary-text-color); transition: background .2s, color .2s; }
   .seg span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .seg ha-icon { --mdc-icon-size: 16px; flex-shrink: 0; }
@@ -108,7 +109,7 @@ export const CA_STYLES = `${CA_ART_STYLES}
   input[type=range]:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; border-radius: 4px; }
   .toggles { display: flex; flex-wrap: wrap; gap: 6px; }
   .toggle { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 500; padding: 3px 8px 3px 5px; border-radius: 12px;
-            background: transparent; border: 1px solid color-mix(in srgb, var(--primary-text-color, #212121) 18%, transparent); box-sizing: border-box; color: var(--secondary-text-color); }
+            background: transparent; border: 1px solid color-mix(in srgb, var(--primary-text-color, #212121) 18%, transparent); box-sizing: border-box; color: var(--primary-text-color); }
   .toggle ha-icon { --mdc-icon-size: 15px; }
   .row { display: flex; align-items: center; gap: 8px; }
   .row > .field { flex: 1; }
