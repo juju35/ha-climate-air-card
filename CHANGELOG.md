@@ -7,6 +7,10 @@
 - **Fan on an unmetered plug** (#141): with no power sensor, the plug on shows **Plug on** instead of *On*, the fan still (Home Assistant cannot confirm the motor turns), on the cards and the Overview tile. New labels in the 22 languages.
 - **Read-only cards** (#141): `show_controls: false` also hides the power button, on the mini cards and the full cards of every kind, for monitoring dashboards.
 
+### Fixes
+- **Plug fan, Plug on / Unknown / Standby**: the power button lit by the plug takes the fan's accent colour (the badge and the status stay grey); *Plug on* tells *No power sensor* under it (and on the mini card's line) instead of repeating the status; the estimated speed buttons are hidden while the state is unknown. New label in the 22 languages.
+- **Power button** (every card): an outline at rest instead of a filled grey disc, tinted glass in the accent colour when on.
+
 ## 2.25.0 - 2026-12-07
 
 ### Features

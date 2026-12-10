@@ -448,7 +448,7 @@ test("plug fan without an IR power key: the power button follows the plug, on in
   for (const tag of ["climate-air-fan-card", "climate-air-fan-mini-card"]) {
     const h = hass(0.8);
     const el = mount(lib, tag, { entity: PLUG }, h);
-    assert.match(html(el), /class="power on" data-action="power"/, `${tag}: the plug is on`);
+    assert.match(html(el), /class="power on" style="--ca-color:[^"]*" data-action="power"/, `${tag}: the plug is on, in the fan's accent`);
     click(el, "power");
     assert.deepEqual(plain(h.calls.at(-1)), ["switch", "turn_off", { entity_id: PLUG }]);
   }
@@ -506,6 +506,9 @@ test("plug fan: a cached reading from before the plug's switch tells Unknown, no
   assert.match(out, /<span class="state-big">Unknown<\/span>/);
   assert.match(out, /<ha-icon icon="mdi:flash-off"><\/ha-icon>No recent reading/);
   assert.doesNotMatch(out, /40 W/);
+  const sp = { ...cfg, power_speeds: [18, 26, 34] };
+  assert.doesNotMatch(html(mount(lib, "climate-air-fan-card", sp, timed(40, now - 60_000, now - 600_000))), /segments ro/, "no estimated speed while unknown");
+  assert.match(html(mount(lib, "climate-air-fan-card", sp, timed(40, now - 60_000, now - 1000))), /segments ro/);
   assert.match(out, /class="power on"/, "the plug is on");
   // The sensor reports again after the switch.
   el.hass = timed(40, now - 60_000, now - 1000);
@@ -564,7 +567,13 @@ test("plug fan with no power sensor: Plug on, not running, the illustration stil
   assert.match(out, /<span class="state-big">Plug on<\/span>/);
   assert.match(out, /class="b-plugw plug-on"/, "the plug's LED is on");
   assert.match(out, /class="power on"/);
-  assert.doesNotMatch(out, /flash-off/, "no power sensor: no unavailable chip");
+  assert.doesNotMatch(out, /chip[^"]*"[^>]*><ha-icon icon="mdi:flash-off"/, "no power sensor: no unavailable chip");
+  // The reason under the state, the power button in the fan's accent while the badge stays grey.
+  assert.match(out, /<span class="state-big">Plug on<\/span><span class="lbl">No power sensor<\/span>/);
+  assert.match(out, /class="power on" style="--ca-color:var\(--state-fan-on-color/);
+  const mini = html(mount(lib, "climate-air-fan-mini-card", { entity: id }, h));
+  assert.match(mini, /No power sensor/);
+  assert.doesNotMatch(mini, /<span>Plug on<\/span>/, "the mini's line explains instead of repeating the pill");
   const ov = new lib.cards["climate-air-overview-card"]();
   ov.setConfig({ type: "custom:climate-air-overview-card", zoom: false, include: [id], devices: [{ entity: id, type: "fan" }] });
   ov.hass = h;
@@ -573,7 +582,7 @@ test("plug fan with no power sensor: Plug on, not running, the illustration stil
   assert.doesNotMatch(tile, /data-id="switch\.unmetered_fan_plug"[^>]*class="[^"]*spin/);
   // Translated everywhere, never the English text.
   for (const lang of Object.keys(lib.CA_I18N).filter((l) => l !== "en")) {
-    for (const key of ["st_plug_on", "st_unknown", "power_stale", "ed_power_max_age", "ed_power_max_age_helper"]) {
+    for (const key of ["st_plug_on", "st_unknown", "power_stale", "no_power_sensor", "ed_power_max_age", "ed_power_max_age_helper"]) {
       assert.ok(lib.caT(lang, key) && lib.caT(lang, key) !== lib.caT("en", key), `${lang}.${key}`);
     }
   }

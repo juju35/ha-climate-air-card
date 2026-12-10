@@ -263,6 +263,7 @@ export default {
     st_plug_on: "Presa accesa",
     st_unknown: "Sconosciuto",
     power_stale: "Nessuna misura recente",
+    no_power_sensor: "Nessun sensore di potenza",
     ed_power_max_age: "Età massima della misura (s)",
     ed_power_max_age_helper: "Secondi oltre i quali una misura di potenza non indica più che il ventilatore è in funzione (sconosciuto); vuoto o 0: nessun limite",
   },

@@ -263,6 +263,7 @@ export default {
     st_plug_on: "Prise allumée",
     st_unknown: "Inconnu",
     power_stale: "Pas de mesure récente",
+    no_power_sensor: "Pas de capteur de puissance",
     ed_power_max_age: "Âge maximal de la mesure (s)",
     ed_power_max_age_helper: "Secondes au-delà desquelles une mesure de puissance n'indique plus que le ventilateur tourne (inconnu) ; vide ou 0 : sans limite",
   },

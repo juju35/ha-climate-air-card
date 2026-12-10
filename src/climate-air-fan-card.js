@@ -308,13 +308,17 @@ class ClimateAirFanCard extends CaCard {
         },
         Math.max(0, d.expires - Date.now()) + 50,
       );
+    const powered = this._ir().power && !unsure ? ps.running : d.plugOn;
     this._plugM = {
       state: ps.state,
       running,
       // The power button: with an IR power key it follows the fan (standby is off, its key turns it on); without one
       // it follows the plug it toggles (standby is on, pressing turns the plug off).
       // Unknown or plug on (the motor unconfirmed), it follows the plug.
-      powered: this._ir().power && !unsure ? ps.running : d.plugOn,
+      powered,
+      // The power button alone takes the fan's accent while it lights the plug on (standby, plug on, unknown: the
+      // badge and the status stay grey).
+      powerColor: powered && !ps.running ? CA_FAN_COLOR : null,
       color: ps.running ? CA_FAN_COLOR : CA_IDLE,
       statusText: this._t(`st_${ps.state}`),
       sub: running && known ? caValueLabel(this._lang(), known) : "",
@@ -345,7 +349,9 @@ class ClimateAirFanCard extends CaCard {
   _heroInfo(m) {
     if (m.plug && m.running && m.level)
       return `<div class="big"><span class="val">${m.level}<small> / ${m.count}</small></span><span class="lbl">${caEsc(m.sub || this._t(m.estimated ? "speed_estimated" : "speed"))}</span></div>`;
-    if (m.plug) return `<div class="big"><span class="state-big">${caEsc(m.statusText)}</span>${m.sub ? `<span class="lbl">${caEsc(m.sub)}</span>` : ""}</div>`;
+    // Plug on: why the fan is not told running (no power sensor) under the state, as the mode under a known state.
+    const lbl = m.sub || (m.state === "plug_on" ? this._t("no_power_sensor") : "");
+    if (m.plug) return `<div class="big"><span class="state-big">${caEsc(m.statusText)}</span>${lbl ? `<span class="lbl">${caEsc(lbl)}</span>` : ""}</div>`;
     if (!m.running) return `<div class="big"><span class="state-big">${caEsc(m.statusText)}</span></div>`;
     return `<div class="big"><span class="val">${Math.round(m.pct)}<small> %</small></span><span class="lbl">${caEsc(m.sub || m.statusText)}</span></div>`;
   }
@@ -410,7 +416,8 @@ class ClimateAirFanCard extends CaCard {
     let segs = "";
     if (irSpeeds.length >= 2)
       segs = this._segments("irspeed", irSpeeds.map((_, i) => String(i + 1)), shown, (o) => `${Math.round((Number(o) / irSpeeds.length) * 100)} %`, null);
-    else if (speeds?.length >= 2)
+    // Speeds read from the power, which cannot be set: none shown while the reading is unknown.
+    else if (speeds?.length >= 2 && m.state !== "unknown")
       segs = `<div class="segments ro" role="group">${speeds.map((_, i) => `<button class="seg${shown === String(i + 1) ? " on" : ""}" disabled aria-pressed="${shown === String(i + 1)}"><span>${i + 1}</span></button>`).join("")}</div>`;
     const steps = [
       ["speed_down", "mdi:fan-minus", "down"],
@@ -512,9 +519,9 @@ class ClimateAirFanCard extends CaCard {
     if (m.running && m.level) lines.push(caBar(m.pct, `${m.estimated ? "≈ " : ""}${m.level}/${m.count}`, "mdi:fan"));
     const parts = [m.power, m.sub, m.state === "standby" ? m.statusText : ""].filter(Boolean);
     if (parts.length) lines.push(caLine(m.power ? "mdi:flash" : "mdi:tune-variant", parts.join(" · ")));
-    // Unknown: why (the power sensor unavailable, its reading stale); with no power sensor, the plug on told.
+    // Unknown: why (the power sensor unavailable, its reading stale); plug on: why the fan is not told running.
     if (m.why) lines.push(caLine("mdi:flash-off", m.why));
-    if (m.state === "plug_on") lines.push(caLine("mdi:power-plug", m.statusText));
+    if (m.state === "plug_on") lines.push(caLine("mdi:flash-off", this._t("no_power_sensor")));
     return lines.join("");
   }
 

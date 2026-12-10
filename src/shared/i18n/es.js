@@ -262,6 +262,7 @@ export default {
     st_plug_on: "Enchufe encendido",
     st_unknown: "Desconocido",
     power_stale: "Sin medición reciente",
+    no_power_sensor: "Sin sensor de potencia",
     ed_power_max_age: "Antigüedad máxima de la medición (s)",
     ed_power_max_age_helper: "Segundos tras los cuales una medición de potencia ya no indica que el ventilador funciona (desconocido); vacío o 0: sin límite",
   },

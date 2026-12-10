@@ -263,6 +263,7 @@ export default {
     st_plug_on: "Gniazdko włączone",
     st_unknown: "Nieznany",
     power_stale: "Brak aktualnego odczytu",
+    no_power_sensor: "Brak czujnika mocy",
     ed_power_max_age: "Maksymalny wiek odczytu (s)",
     ed_power_max_age_helper: "Liczba sekund, po której odczyt mocy nie wskazuje już, że wentylator działa (nieznany); puste lub 0: bez limitu",
   },

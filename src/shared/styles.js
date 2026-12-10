@@ -32,9 +32,12 @@ export const CA_STYLES = `${CA_ART_STYLES}
   ha-card:has(.running) .dot { animation: ca-blink 1.6s ease-in-out infinite; }
   button { font: inherit; cursor: pointer; border: none; }
   button:disabled { cursor: default; opacity: .5; }
+  /* The power button: an outline at rest (no filled button), tinted glass in the accent colour when on. */
   .power { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex: none;
-           background: var(--secondary-background-color, rgba(128,128,128,.12)); color: var(--secondary-text-color); }
-  .power.on { background: color-mix(in srgb, var(--ca-color) 16%, transparent); color: var(--ca-color); }
+           background: transparent; color: var(--secondary-text-color); box-shadow: inset 0 0 0 1px var(--divider-color, rgba(128,128,128,.3)); }
+  .power:hover { background: color-mix(in srgb, var(--secondary-text-color) 8%, transparent); }
+  .power.on { background: color-mix(in srgb, var(--ca-color) 16%, transparent); color: var(--ca-color);
+              box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ca-color) 35%, transparent); }
   .power.on:hover, .round.on:hover:not(:disabled) { background: color-mix(in srgb, var(--ca-color) 24%, transparent); }
   .zoom { all: unset; flex: none; cursor: pointer; width: 24px; height: 24px; margin: -4px -4px -4px 0; border-radius: 50%;
           display: grid; place-items: center; color: var(--secondary-text-color); }

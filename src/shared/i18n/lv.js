@@ -263,6 +263,7 @@ export default {
     st_plug_on: "Kontaktligzda ieslēgta",
     st_unknown: "Nezināms",
     power_stale: "Nav nesena mērījuma",
+    no_power_sensor: "Nav jaudas sensora",
     ed_power_max_age: "Maksimālais mērījuma vecums (s)",
     ed_power_max_age_helper: "Sekundes, pēc kurām jaudas mērījums vairs nenorāda, ka ventilators darbojas (nezināms); tukšs vai 0: bez ierobežojuma",
   },

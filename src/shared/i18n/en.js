@@ -262,6 +262,7 @@ export default {
     st_plug_on: "Plug on",
     st_unknown: "Unknown",
     power_stale: "No recent reading",
+    no_power_sensor: "No power sensor",
     ed_power_max_age: "Maximum reading age (s)",
     ed_power_max_age_helper: "Seconds past which a power reading no longer tells the fan runs (unknown); empty or 0: no limit",
   },

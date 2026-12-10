@@ -263,6 +263,7 @@ export default {
     st_plug_on: "Vtičnica vklopljena",
     st_unknown: "Neznano",
     power_stale: "Ni nedavne meritve",
+    no_power_sensor: "Ni senzorja moči",
     ed_power_max_age: "Največja starost meritve (s)",
     ed_power_max_age_helper: "Sekunde, po katerih meritev moči ne kaže več, da ventilator deluje (neznano); prazno ali 0: brez omejitve",
   },

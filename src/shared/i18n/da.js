@@ -263,6 +263,7 @@ export default {
     st_plug_on: "Stik tændt",
     st_unknown: "Ukendt",
     power_stale: "Ingen nylig måling",
+    no_power_sensor: "Ingen effektsensor",
     ed_power_max_age: "Maksimal alder for måling (s)",
     ed_power_max_age_helper: "Sekunder, hvorefter en effektmåling ikke længere viser, at ventilatoren kører (ukendt); tom eller 0: ingen grænse",
   },

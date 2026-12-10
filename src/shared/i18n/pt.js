@@ -263,6 +263,7 @@ export default {
     st_plug_on: "Tomada ligada",
     st_unknown: "Desconhecido",
     power_stale: "Sem leitura recente",
+    no_power_sensor: "Sem sensor de potência",
     ed_power_max_age: "Idade máxima da leitura (s)",
     ed_power_max_age_helper: "Segundos após os quais uma leitura de potência deixa de indicar que a ventoinha funciona (desconhecido); vazio ou 0: sem limite",
   },

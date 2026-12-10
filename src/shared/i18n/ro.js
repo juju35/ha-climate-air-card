@@ -263,6 +263,7 @@ export default {
     st_plug_on: "Priză pornită",
     st_unknown: "Necunoscut",
     power_stale: "Nicio citire recentă",
+    no_power_sensor: "Fără senzor de putere",
     ed_power_max_age: "Vechimea maximă a citirii (s)",
     ed_power_max_age_helper: "Secunde după care o citire a puterii nu mai indică faptul că ventilatorul funcționează (necunoscut); gol sau 0: fără limită",
   },

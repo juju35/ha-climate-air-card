@@ -262,6 +262,7 @@ export default {
     st_plug_on: "Utičnica uključena",
     st_unknown: "Nepoznato",
     power_stale: "Nema nedavnog očitavanja",
+    no_power_sensor: "Nema senzora snage",
     ed_power_max_age: "Maksimalna starost očitavanja (s)",
     ed_power_max_age_helper: "Sekunde nakon kojih očitavanje snage više ne pokazuje da ventilator radi (nepoznato); prazno ili 0: bez ograničenja",
   },

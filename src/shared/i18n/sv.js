@@ -263,6 +263,7 @@ export default {
     st_plug_on: "Uttag på",
     st_unknown: "Okänd",
     power_stale: "Ingen ny mätning",
+    no_power_sensor: "Ingen effektsensor",
     ed_power_max_age: "Maximal mätningsålder (s)",
     ed_power_max_age_helper: "Sekunder efter vilka en effektmätning inte längre visar att fläkten går (okänd); tomt eller 0: ingen gräns",
   },

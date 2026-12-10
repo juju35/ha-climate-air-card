@@ -263,6 +263,7 @@ export default {
     st_plug_on: "Konnektor bekapcsolva",
     st_unknown: "Ismeretlen",
     power_stale: "Nincs friss mérés",
+    no_power_sensor: "Nincs teljesítményérzékelő",
     ed_power_max_age: "Mérés maximális kora (s)",
     ed_power_max_age_helper: "Másodpercek, amelyek után egy teljesítménymérés már nem jelzi, hogy a ventilátor jár (ismeretlen); üres vagy 0: nincs korlát",
   },

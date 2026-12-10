@@ -262,6 +262,7 @@ export default {
     st_plug_on: "Steckdose an",
     st_unknown: "Unbekannt",
     power_stale: "Kein aktueller Messwert",
+    no_power_sensor: "Kein Leistungssensor",
     ed_power_max_age: "Maximales Messwertalter (s)",
     ed_power_max_age_helper: "Sekunden, nach denen ein Leistungswert nicht mehr anzeigt, dass der Ventilator läuft (unbekannt); leer oder 0: keine Grenze",
   },

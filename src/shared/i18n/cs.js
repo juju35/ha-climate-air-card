@@ -263,6 +263,7 @@ export default {
     st_plug_on: "Zásuvka zapnutá",
     st_unknown: "Neznámý",
     power_stale: "Žádné nedávné měření",
+    no_power_sensor: "Bez čidla příkonu",
     ed_power_max_age: "Maximální stáří měření (s)",
     ed_power_max_age_helper: "Sekundy, po kterých měření příkonu už neukazuje, že ventilátor běží (neznámý); prázdné nebo 0: bez omezení",
   },

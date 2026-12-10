@@ -263,6 +263,7 @@ export default {
     st_plug_on: "Stekker aan",
     st_unknown: "Onbekend",
     power_stale: "Geen recente meting",
+    no_power_sensor: "Geen vermogenssensor",
     ed_power_max_age: "Maximale leeftijd van de meting (s)",
     ed_power_max_age_helper: "Seconden waarna een vermogensmeting niet meer aangeeft dat de ventilator draait (onbekend); leeg of 0: geen limiet",
   },
