@@ -9,6 +9,7 @@
 
 ### Fixes
 - **Plug fan, Plug on / Unknown / Standby**: the power button lit by the plug takes the fan's accent colour (the badge and the status stay grey); *Plug on* tells *No power sensor* under it (and on the mini card's line) instead of repeating the status; the estimated speed buttons are hidden while the state is unknown. New label in the 22 languages.
+- **Translations**: a card drawn in English while its language file loaded, before Home Assistant attached it to the page (masonry view, cached view, cold start of the iOS app), is now redrawn in its language once the file is in; a language file that fails to load is fetched again (after 1, 2, 4, 8 then 16 s), and the language picked in Home Assistant is preloaded with the page's.
 - **No filled button** (every card and the Overview, as ha-cover-card): the power button, the round buttons (oscillation, light, − / + steppers, turn left / right), the option toggles, the segmented buttons and the Overview tile's on / off button have a see-through face with a 1 px outline at 18 % of the text colour at rest, a light accent tint on hover and, when on, the outline, icon and text in the accent colour — instead of filled grey discs and pills; their size is unchanged. The dropdowns lose their grey fill too.
 
 ## 2.25.0 - 2026-12-07
