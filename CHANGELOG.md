@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.28.1 - 2026-12-12
+
+### Fixes
+- **Mini cards — mode from the folded card while the device is off**: the mode button (purifier preset or mode select, fan and ventilation preset, humidifier mode, air conditioner and heat pump mode, heat pump mode select) now shows on the folded card whether the device runs or not, as on the full card — unlit while it is off. A purifier that reports *off* now and then (HomeKit) no longer loses its mode button. The speed, the fan mode, the oscillation and the boost still show while it runs.
+
 ## 2.28.0 - 2026-12-12
 
 ### Features

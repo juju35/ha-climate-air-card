@@ -294,12 +294,13 @@ class ClimateAirPurifierCard extends CaCard {
     return lines.join("");
   }
 
-  // While it runs: the mode (presets, or the mode select), and a speed given as a select (Midea).
+  // The mode (presets, or the mode select) even when it is off, as on the full card; while it runs, a speed given as a
+  // select (Midea).
   _miniButtons(m) {
-    if (!m.running) return [];
     const r = this._r;
     const f = this._st(r.id).attributes.supported_features || 0;
-    return [this._miniModeButton(r.id, r.ent.mode), f & CA_FAN_SET_SPEED ? "" : this._miniSpeedSelectButton(r.ent.fan_speed)].filter(Boolean);
+    const speed = m.running && !(f & CA_FAN_SET_SPEED) ? this._miniSpeedSelectButton(r.ent.fan_speed) : "";
+    return [this._miniModeButton(r.id, r.ent.mode), speed].filter(Boolean);
   }
 
   static styles = `

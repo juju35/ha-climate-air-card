@@ -290,12 +290,11 @@ class ClimateAirVentilationCard extends CaCard {
     return lines.join("");
   }
 
-  // While it runs: the preset, and the boost.
+  // The preset even when it is off, as on the full card; the boost while it runs.
   _miniButtons(m) {
-    if (!m.running) return [];
     const mode = this._levelIds().length ? "" : this._miniModeButton(this._r.id);
     const id = this._r.ent.boost;
-    if (!id || !this._st(id)) return mode ? [mode] : [];
+    if (!m.running || !id || !this._st(id)) return mode ? [mode] : [];
     const label = caEsc(this._t("boost"));
     const data = id.startsWith("button.") ? `data-press="${caEsc(id)}"` : `data-toggle="${caEsc(id)}"`;
     return [mode, `<button class="round${m.boost ? " on" : ""}" ${data} title="${label}" aria-label="${label}" aria-pressed="${!!m.boost}"><ha-icon icon="mdi:fan-plus"></ha-icon></button>`].filter(Boolean);

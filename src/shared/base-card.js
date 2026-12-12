@@ -845,10 +845,12 @@ export class CaCard extends CaElement {
   }
 
   // A round button of a mini card that moves to the next option (preset, mode): `label` names it, `icon` shows it.
+  // Lit while the device runs (`_miniRunning`, set by the mini card's render), plain while it is off.
   _cycleButton(action, label, icon, value) {
     const t = caEsc(label);
     const v = value != null ? ` data-value="${caEsc(value)}"` : "";
-    return `<button class="round on" data-action="${action}"${v} title="${t}" aria-label="${t}"><ha-icon icon="${icon || "mdi:tune-variant"}"></ha-icon></button>`;
+    const on = this._miniRunning === false ? "" : " on";
+    return `<button class="round${on}" data-action="${action}"${v} title="${t}" aria-label="${t}"><ha-icon icon="${icon || "mdi:tune-variant"}"></ha-icon></button>`;
   }
 
   // The option after `cur` in `list` (the first one when `cur` is not in it).
