@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.26.0 - 2026-12-10
+
+### Features
+- **Fan on a smart plug — power reading freshness** (#141): with the plug on, a power reading taken before the plug was last switched (beyond a 2 s grace: a reading cached from before the relay switched off) can no longer tell the fan runs; the new `power_max_age` option (seconds or `HH:MM:SS`, in the visual editor; unset by default) also drops older readings. The fan is then **Unknown** (grey, the blades still, a *No recent reading* chip) on the full and mini cards and the Overview tile, which redraw when a reading expires; a stale reading below the threshold still tells **Standby**. A power sensor reading nothing now shows **Unknown** too, instead of *On*.
+- **Fan on an unmetered plug** (#141): with no power sensor, the plug on shows **Plug on** instead of *On*, the fan still (Home Assistant cannot confirm the motor turns), on the cards and the Overview tile. New labels in the 22 languages.
+- **Read-only cards** (#141): `show_controls: false` also hides the power button, on the mini cards and the full cards of every kind, for monitoring dashboards.
+
+### Fixes
+- **Plug fan, Plug on / Unknown / Standby**: the power button lit by the plug takes the fan's accent colour (the badge and the status stay grey); *Plug on* tells *No power sensor* under it (and on the mini card's line) instead of repeating the status; the estimated speed buttons are hidden while the state is unknown. New label in the 22 languages.
+- **Translations**: a card drawn in English while its language file loaded, before Home Assistant attached it to the page (masonry view, cached view, cold start of the iOS app), is now redrawn in its language once the file is in; a language file that fails to load is fetched again (after 1, 2, 4, 8 then 16 s), and the language picked in Home Assistant is preloaded with the page's.
+- **No filled button** (every card and the Overview, as ha-cover-card): the power button, the round buttons (oscillation, light, − / + steppers, turn left / right), the option toggles, the segmented buttons and the Overview tile's on / off button have a see-through face with a 1 px outline at 18 % of the text colour at rest, a light accent tint on hover and, when on, the outline, icon and text in the accent colour — instead of filled grey discs and pills; their size is unchanged. The dropdowns lose their grey fill too.
+
 ## 2.25.0 - 2026-12-07
 
 ### Features

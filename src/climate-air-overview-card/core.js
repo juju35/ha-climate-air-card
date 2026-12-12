@@ -220,11 +220,14 @@ export class ClimateAirOverviewCard extends CaElement {
       const d = caPlugFan(h.states, id, o, this._role(id, "power"));
       for (const x of [d.pw, o.oscillate_entity, o.mode_entity]) if (x && h.states[x]) used.push(h.states[x]);
       const { ps, level, count } = d;
-      const running = ps.running && !d.noReading;
+      const running = ps.running;
       // The power in watts, whatever the sensor's unit.
       const w = d.plugOn && d.watts != null ? `${caFmtNum(this._intlLang(), d.watts)} W` : "";
       const pct = d.estimated ? (level / count) * 100 : 50;
-      item.on = ps.running;
+      // Unknown (no fresh reading) or plug on (no power sensor): listed with the devices on, grey and still.
+      item.on = ps.running || ps.state === "unknown" || ps.state === "plug_on";
+      // A reading that turns stale by its age (power_max_age) redraws the tiles then.
+      if (d.expires) this._expires = Math.min(this._expires ?? Infinity, d.expires);
       item.text = [this._t(`st_${ps.state}`), d.estimated ? `≈ ${level}/${count}` : "", w].filter(Boolean).join(" · ");
       item.color = ps.running ? CA_FAN_COLOR : CA_IDLE;
       item.anim = running ? "spin" : "";
@@ -305,7 +308,17 @@ export class ClimateAirOverviewCard extends CaElement {
     if (!this._config || !this._hass || !this.shadowRoot) return;
     if (this._held()) return;
     const c = this._config;
+    this._expires = null;
     const all = this._collect();
+    clearTimeout(this._ageTimer);
+    if (this._expires)
+      this._ageTimer = setTimeout(
+        () => {
+          this._sig = null;
+          this._render();
+        },
+        Math.max(0, this._expires - Date.now()) + 50,
+      );
     // The detail button switches between the devices on or needing attention and every device; `show_all` starts
     // on every device (the button then keeps only the others), `zoom: false` shows every device with no button.
     const compact = c.zoom !== false && (c.show_all ? !!this._zoomed : !this._zoomed);
@@ -644,16 +657,19 @@ export const CA_OVERVIEW_STYLES = `
   .dev:hover { background: color-mix(in srgb, var(--t) 14%, var(--secondary-background-color, transparent)); }
   .dev.sel { border-color: color-mix(in srgb, var(--primary-color) 60%, transparent); }
   .ic { all: unset; grid-area: ic; align-self: center; cursor: pointer; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
-        color: var(--primary-text-color); background: color-mix(in srgb, var(--ca-idle) 14%, transparent); transition: background .2s, color .2s; }
-  .dev.on .ic { color: var(--t); background: color-mix(in srgb, var(--t) 18%, transparent); }
-  .ic:hover { box-shadow: 0 0 0 2px color-mix(in srgb, var(--t) 35%, transparent); }
+        color: var(--primary-text-color); background: transparent; box-sizing: border-box;
+        border: 1px solid color-mix(in srgb, var(--primary-text-color, #212121) 18%, transparent); transition: background .2s, color .2s; }
+  /* The tile's on / off button, as the cards' buttons (never filled): an outline at rest, a light accent tint on hover,
+     the outline and the icon in the accent when on. */
+  .dev.on .ic { color: var(--t); border-color: color-mix(in srgb, var(--t) 60%, transparent); }
+  .ic:hover:not(:disabled) { background: color-mix(in srgb, var(--t) 8%, transparent); border-color: color-mix(in srgb, var(--t) 40%, transparent); }
   .ic:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
   .name:focus-visible, .chip[data-more-info]:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; border-radius: 4px; }
   .ic:disabled { cursor: default; }
   .ic ha-icon { --mdc-icon-size: 16px; display: flex; }
   .dev:has(.ic.pic) { grid-template-columns: 40px minmax(0, 1fr); padding: 5px 16px 5px 5px; }
-  .ic.pic { width: 40px; height: 46px; border-radius: 8px; background: none; grid-row: 1 / -1; overflow: visible; }
-  .dev.on .ic.pic, .ic.pic:hover { background: none; box-shadow: none; }
+  .ic.pic { width: 40px; height: 46px; border-radius: 8px; background: none; border: none; grid-row: 1 / -1; overflow: visible; }
+  .dev.on .ic.pic, .ic.pic:hover { background: none; border: none; }
   .ic.pic:hover .picture { transform: scale(1.06); }
   .ic.pic .picture { width: 40px; height: 46px; transition: transform .2s; }
   .ic.pic .picture svg { filter: drop-shadow(0 1.5px 3px rgba(0,0,0,.2)); }

@@ -260,6 +260,12 @@ export default {
     ed_power_entity: "Czujnik mocy",
     ed_power_entity_helper: "Moc gniazdka; puste: szukany na jego urządzeniu",
     ed_fan_power_threshold_helper: "Moc, powyżej której wentylator pracuje; poniżej jest w czuwaniu",
+    st_plug_on: "Gniazdko włączone",
+    st_unknown: "Nieznany",
+    power_stale: "Brak aktualnego odczytu",
+    no_power_sensor: "Brak czujnika mocy",
+    ed_power_max_age: "Maksymalny wiek odczytu (s)",
+    ed_power_max_age_helper: "Liczba sekund, po której odczyt mocy nie wskazuje już, że wentylator działa (nieznany); puste lub 0: bez limitu",
   },
   CA_VALUES: {
     auto: "Auto", automatic: "Automatyczny", manual: "Ręczny", smart: "Inteligentny", sleep: "Sen", night: "Noc", favorite: "Ulubiony",

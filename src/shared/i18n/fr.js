@@ -260,6 +260,12 @@ export default {
     ed_power_entity: "Capteur de puissance",
     ed_power_entity_helper: "La puissance de la prise ; trouvée sur son appareil si vide",
     ed_fan_power_threshold_helper: "Puissance au-dessus de laquelle le ventilateur tourne ; en dessous, il est en veille",
+    st_plug_on: "Prise allumée",
+    st_unknown: "Inconnu",
+    power_stale: "Pas de mesure récente",
+    no_power_sensor: "Pas de capteur de puissance",
+    ed_power_max_age: "Âge maximal de la mesure (s)",
+    ed_power_max_age_helper: "Secondes au-delà desquelles une mesure de puissance n'indique plus que le ventilateur tourne (inconnu) ; vide ou 0 : sans limite",
   },
   CA_VALUES: {
     auto: "Auto", automatic: "Automatique", manual: "Manuel", smart: "Intelligent", sleep: "Nuit", night: "Nuit", favorite: "Favori",

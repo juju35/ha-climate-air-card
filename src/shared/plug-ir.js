@@ -1,7 +1,8 @@
 // ── Plug and infrared fans ───────────────────────────────────────────────────
 // A fan with no fan entity of its own: plugged into a smart plug (its `entity` is the plug's switch, an input_boolean
 // or a light), its state read from the plug's power — off (plug off), standby (plug on, the fan stopped) or running
-// (above `power_threshold`), its speed estimated from `power_speeds` — and driven over infrared by the actions of its
+// (above `power_threshold`), unknown (plug on, no fresh reading), plug on (no power sensor: nothing tells the motor
+// turns), its speed estimated from `power_speeds` — and driven over infrared by the actions of its
 // `ir:` block (a Broadlink remote, a Zigbee IR blaster such as the Tuya ZS06 or the Moes UFO-R11, a script…).
 import { caF } from "./illustrated-header.js";
 import { caUnavailable } from "./i18n-helpers.js";
@@ -11,7 +12,7 @@ import { caPowerW } from "./heat-pumps.js";
 export const CA_PLUG_DOMAINS = ["switch", "input_boolean", "light"];
 export const caIsPlug = (id) => CA_PLUG_DOMAINS.includes(String(id || "").split(".")[0]);
 // The options of a plug fan, handed by the overview to the card it unfolds.
-export const CA_PLUG_KEYS = ["power_entity", "power_threshold", "power_speeds", "ir", "oscillate_entity", "mode_entity", "power_off"];
+export const CA_PLUG_KEYS = ["power_entity", "power_threshold", "power_max_age", "power_speeds", "ir", "oscillate_entity", "mode_entity", "power_off"];
 // The running threshold (W) of a plug fan with no `power_speeds` nor `power_threshold`: above a plug's own draw.
 export const CA_PLUG_THRESHOLD = 3;
 
@@ -39,10 +40,12 @@ export function caPowerLevel(watts, speeds) {
 }
 
 // The state of a plug fan: "off" (plug off), "standby" (plug on, drawing less than the threshold) or "on" (running),
-// and its speed from its draw (`level`, 0 when unknown). With no power reading, a plug on is a fan running.
-export function caPlugState(on, watts, threshold, speeds) {
+// and its speed from its draw (`level`, 0 when unknown). With the plug on and no valid reading: "unknown" when the fan
+// has a power sensor (`metered`, the default), else "plug_on" — Home Assistant can only tell the plug is on, not that
+// the motor turns; neither is drawn running.
+export function caPlugState(on, watts, threshold, speeds, metered = true) {
   if (!on) return { state: "off", running: false, level: 0 };
-  if (watts == null) return { state: "on", running: true, level: 0 };
+  if (watts == null) return { state: metered ? "unknown" : "plug_on", running: false, level: 0 };
   if (watts < threshold) return { state: "standby", running: false, level: 0 };
   return { state: "on", running: true, level: speeds ? caPowerLevel(watts, speeds) : 0 };
 }
@@ -96,22 +99,65 @@ export const caIrState = (id) => {
   return CA_IR_STATE.get(id);
 };
 
+// How long a reading taken just before the plug's switch still counts as taken after it (ms): the plug's state and
+// its power often come in one report (Zigbee2MQTT), the power entity written a few milliseconds first.
+export const CA_PLUG_GRACE = 2000;
+
+// A duration in seconds: a number (seconds), "HH:MM:SS" / "MM:SS", or Home Assistant's duration object ({ hours,
+// minutes, seconds… }); null when unset, invalid or not above zero.
+export function caDurationS(v) {
+  let s = null;
+  if (typeof v === "number") s = v;
+  else if (typeof v === "string" && v.trim() !== "") {
+    const parts = v.trim().split(":").map(Number);
+    if (parts.length <= 3 && parts.every(Number.isFinite)) s = parts.reduce((acc, n) => acc * 60 + n, 0);
+  } else if (v && typeof v === "object") {
+    const n = (k) => Number(v[k] || 0);
+    s = n("days") * 86400 + n("hours") * 3600 + n("minutes") * 60 + n("seconds") + n("milliseconds") / 1000;
+  }
+  return Number.isFinite(s) && s > 0 ? s : null;
+}
+
+// When a state was last read (ms): its `last_reported` when the frontend has it, else `last_updated`; NaN unknown.
+export const caReadAt = (st) => Date.parse(st?.last_reported || st?.last_updated || st?.last_changed || "");
+
+// Whether a power reading is stale: taken before the plug's last switch (`plugSt.last_changed`, beyond CA_PLUG_GRACE),
+// or older than `maxAge` (s). `expires`: when a fresh reading turns stale by its age (ms), else null. Unknown times
+// count as fresh.
+export function caPlugReading(pst, plugSt, maxAge, now = Date.now()) {
+  const at = caReadAt(pst);
+  if (!Number.isFinite(at)) return { stale: false, expires: null };
+  const changed = Date.parse(plugSt?.last_changed || "");
+  if (Number.isFinite(changed) && at < changed - CA_PLUG_GRACE) return { stale: true, expires: null };
+  if (maxAge == null) return { stale: false, expires: null };
+  const expires = at + maxAge * 1000;
+  return now > expires ? { stale: true, expires: null } : { stale: false, expires };
+}
+
 // The `ir:` block of a plug fan's options, or {}.
 export const caIrBlock = (c) => (c?.ir && typeof c.ir === "object" && !Array.isArray(c.ir) ? c.ir : {});
 
 // What a plug fan does, shared by its card and its overview tile: `states` (hass.states), `id` its plug, `c` its
 // options, `powerId` the power sensor found on the plug's device (`power_entity` wins). The power is read in watts
-// whatever the sensor's unit (kW scaled up). Its plug cut, the fan forgets its assumed speed, mode and oscillation
+// whatever the sensor's unit (kW scaled up). A stale reading (before the plug's last switch, or older than
+// `power_max_age`, see caPlugReading) can no longer tell the fan runs: at or above the threshold it is dropped (the fan
+// is unknown, `stale`), below it it still tells standby — a plug switched on whose power stays at 0 W sends no new
+// state, and its fan on standby would otherwise never be told. `expires`: when the reading shown turns stale by its
+// age (ms), for the card to redraw then. Its plug cut, the fan forgets its assumed speed, mode and oscillation
 // (those a helper entity keeps excepted). With speed keys (`ir.speeds`), their number is the number of speeds and the
 // speed read from the power is held under it (`mismatch` tells `power_speeds` of another length).
-export function caPlugFan(states, id, c, powerId) {
+export function caPlugFan(states, id, c, powerId, now = Date.now()) {
   const ir = caIrBlock(c);
   const plugOn = states[id]?.state === "on";
   const pw = c.power_entity || powerId;
   const pst = pw ? states[pw] : undefined;
-  const watts = caUnavailable(pst) ? null : caPowerW(pst);
+  const raw = caUnavailable(pst) ? null : caPowerW(pst);
   const speeds = caPowerSpeeds(c.power_speeds);
-  const ps = caPlugState(plugOn, watts, caPlugThreshold(c.power_threshold, speeds), speeds);
+  const threshold = caPlugThreshold(c.power_threshold, speeds);
+  const fresh = plugOn && raw != null ? caPlugReading(pst, states[id], caDurationS(c.power_max_age), now) : { stale: false, expires: null };
+  const stale = fresh.stale && raw >= threshold;
+  const watts = stale ? null : raw;
+  const ps = caPlugState(plugOn, watts, threshold, speeds, !!pw);
   const mem = caIrState(id);
   if (!plugOn) {
     if (!c.oscillate_entity) mem.osc = false;
@@ -132,8 +178,10 @@ export function caPlugFan(states, id, c, powerId) {
     pw,
     plugOn,
     watts,
-    // A power sensor that reads nothing (unavailable, unknown): the plug on, the fan is told on but not drawn running.
+    // The plug on, its power sensor reading nothing (unavailable, unknown) or a stale reading at or above the threshold.
     noReading: plugOn && !!pw && watts == null,
+    stale,
+    expires: plugOn && raw != null && !stale && raw >= threshold ? fresh.expires : null,
     speeds,
     ps,
     irSpeeds,

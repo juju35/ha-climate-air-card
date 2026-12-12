@@ -32,10 +32,11 @@ export const CA_STYLES = `${CA_ART_STYLES}
   ha-card:has(.running) .dot { animation: ca-blink 1.6s ease-in-out infinite; }
   button { font: inherit; cursor: pointer; border: none; }
   button:disabled { cursor: default; opacity: .5; }
+  /* No filled button (ha-* charter, as ha-cover-card): a see-through face with a 1 px outline at 18 % of the text colour at
+     rest, a light accent tint on hover; on, the outline, the icon and the text in the accent colour. border-box sizing
+     (and 1 px less padding) keeps every button's size with the outline. */
   .power { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex: none;
-           background: var(--secondary-background-color, rgba(128,128,128,.12)); color: var(--secondary-text-color); }
-  .power.on { background: color-mix(in srgb, var(--ca-color) 16%, transparent); color: var(--ca-color); }
-  .power.on:hover, .round.on:hover:not(:disabled) { background: color-mix(in srgb, var(--ca-color) 24%, transparent); }
+           background: transparent; border: 1px solid color-mix(in srgb, var(--primary-text-color, #212121) 18%, transparent); box-sizing: border-box; color: var(--primary-text-color); }
   .zoom { all: unset; flex: none; cursor: pointer; width: 24px; height: 24px; margin: -4px -4px -4px 0; border-radius: 50%;
           display: grid; place-items: center; color: var(--secondary-text-color); }
   .zoom ha-icon { --mdc-icon-size: 16px; }
@@ -79,20 +80,20 @@ export const CA_STYLES = `${CA_ART_STYLES}
   .section-title { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; text-transform: uppercase;
                    letter-spacing: .04em; color: var(--secondary-text-color); }
   .section-title ha-icon { --mdc-icon-size: 16px; flex-shrink: 0; }
-  .segments { display: flex; gap: 4px; padding: 3px; border-radius: 12px; background: var(--secondary-background-color, rgba(128,128,128,.1)); }
-  .seg { flex: 1; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 6px 4px; border-radius: 9px;
-         font-size: 12px; font-weight: 500; background: none; color: var(--secondary-text-color); transition: background .2s, color .2s; }
+  /* A segmented control: no frame of its own, each segment the shared outline button (as ha-heating-card, ha-pool-card). */
+  .segments { display: flex; gap: 4px; padding: 3px 0; }
+  .seg { flex: 1; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 5px 3px; border-radius: 9px; border: 1px solid color-mix(in srgb, var(--primary-text-color, #212121) 18%, transparent); box-sizing: border-box;
+         font-size: 12px; font-weight: 500; background: none; color: var(--primary-text-color); transition: background .2s, color .2s; }
   .seg span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .seg ha-icon { --mdc-icon-size: 16px; flex-shrink: 0; }
-  .seg.short { flex: 0 0 auto; padding: 6px 10px; }
-  .seg.on { background: var(--card-background-color, #fff); color: var(--ca-color); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+  .seg.short { flex: 0 0 auto; padding: 5px 9px; }
   .seg:focus-visible, .toggle:focus-visible, .btn:focus-visible, .round:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 1px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 6px; }
   .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
   .field > span { font-size: 11px; color: var(--secondary-text-color); }
   select { font: inherit; font-size: 13px; color: var(--primary-text-color); padding: 7px 28px 7px 10px; border-radius: 10px; width: 100%;
            border: 1px solid var(--divider-color, rgba(128,128,128,.25)); appearance: none; -webkit-appearance: none; cursor: pointer;
-           background: var(--secondary-background-color, rgba(128,128,128,.1)) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23888' d='M7 10l5 5 5-5z'/%3E%3C/svg%3E") no-repeat right 6px center / 20px; }
+           background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23888' d='M7 10l5 5 5-5z'/%3E%3C/svg%3E") no-repeat right 6px center / 20px; }
   .slider { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--secondary-text-color); }
   .slider ha-icon { --mdc-icon-size: 18px; flex-shrink: 0; }
   .slider .sl-label { flex-shrink: 1; min-width: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -107,16 +108,20 @@ export const CA_STYLES = `${CA_ART_STYLES}
   input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--card-background-color, #fff); border: 2px solid var(--ca-color); }
   input[type=range]:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; border-radius: 4px; }
   .toggles { display: flex; flex-wrap: wrap; gap: 6px; }
-  .toggle { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 500; padding: 4px 9px 4px 6px; border-radius: 12px;
-            background: var(--secondary-background-color, rgba(128,128,128,.12)); color: var(--secondary-text-color); }
+  .toggle { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 500; padding: 3px 8px 3px 5px; border-radius: 12px;
+            background: transparent; border: 1px solid color-mix(in srgb, var(--primary-text-color, #212121) 18%, transparent); box-sizing: border-box; color: var(--primary-text-color); }
   .toggle ha-icon { --mdc-icon-size: 15px; }
-  .toggle.on { background: color-mix(in srgb, var(--ca-color) 16%, transparent); color: var(--ca-color); }
   .row { display: flex; align-items: center; gap: 8px; }
   .row > .field { flex: 1; }
   .round { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none;
-           background: var(--secondary-background-color, rgba(128,128,128,.12)); color: var(--primary-text-color); }
+           background: transparent; border: 1px solid color-mix(in srgb, var(--primary-text-color, #212121) 18%, transparent); box-sizing: border-box; color: var(--primary-text-color); }
   .round ha-icon { --mdc-icon-size: 20px; }
-  .round.on { background: color-mix(in srgb, var(--ca-color) 16%, transparent); color: var(--ca-color); }
+  /* Hover and on, shared by the buttons: a light accent tint on hover; on, the outline, the icon and the text in the accent. */
+  :is(.power, .round, .toggle, .seg):hover:not(:disabled) { background: color-mix(in srgb, var(--ca-color) 8%, transparent);
+    border-color: color-mix(in srgb, var(--ca-color) 40%, transparent); }
+  :is(.power, .round, .toggle, .seg).on { border-color: color-mix(in srgb, var(--ca-color) 60%, transparent);
+    color: color-mix(in srgb, var(--ca-color) 40%, var(--primary-text-color, #212121)); }
+  :is(.power, .round, .toggle, .seg).on ha-icon { color: var(--ca-color); }
 
   ha-card.mini { gap: 8px; }
   .content { display: flex; align-items: center; gap: 12px; }
@@ -165,7 +170,7 @@ export const CA_STYLES = `${CA_ART_STYLES}
     ha-card.mini .info { flex-basis: 100%; }
     /* Many segments (the air conditioner's modes): they share the width as icons, the selected one's label kept for
        screen readers and in its tooltip. */
-    .segments:has(.short) .seg { position: relative; flex: 1 1 0; min-width: 0; padding: 6px 2px; }
+    .segments:has(.short) .seg { position: relative; flex: 1 1 0; min-width: 0; padding: 5px 1px; }
     .segments:has(.short) .seg.on span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   }
 

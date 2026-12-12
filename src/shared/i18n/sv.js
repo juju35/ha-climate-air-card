@@ -260,6 +260,12 @@ export default {
     ed_power_entity: "Effektsensor",
     ed_power_entity_helper: "Uttagets effekt; tom: hittas på dess enhet",
     ed_fan_power_threshold_helper: "Effekt över vilken fläkten går; under den är den i viloläge",
+    st_plug_on: "Uttag på",
+    st_unknown: "Okänd",
+    power_stale: "Ingen ny mätning",
+    no_power_sensor: "Ingen effektsensor",
+    ed_power_max_age: "Maximal mätningsålder (s)",
+    ed_power_max_age_helper: "Sekunder efter vilka en effektmätning inte längre visar att fläkten går (okänd); tomt eller 0: ingen gräns",
   },
   CA_VALUES: {
     auto: "Auto", automatic: "Automatisk", manual: "Manuell", smart: "Smart", sleep: "Sömn", night: "Natt", favorite: "Favorit",

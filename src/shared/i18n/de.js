@@ -259,6 +259,12 @@ export default {
     ed_power_entity: "Leistungssensor",
     ed_power_entity_helper: "Die Leistung der Steckdose; leer: auf ihrem Gerät gesucht",
     ed_fan_power_threshold_helper: "Leistung, ab der der Ventilator läuft; darunter ist er im Standby",
+    st_plug_on: "Steckdose an",
+    st_unknown: "Unbekannt",
+    power_stale: "Kein aktueller Messwert",
+    no_power_sensor: "Kein Leistungssensor",
+    ed_power_max_age: "Maximales Messwertalter (s)",
+    ed_power_max_age_helper: "Sekunden, nach denen ein Leistungswert nicht mehr anzeigt, dass der Ventilator läuft (unbekannt); leer oder 0: keine Grenze",
   },
   CA_VALUES: {
     auto: "Auto", automatic: "Automatisch", manual: "Manuell", smart: "Smart", sleep: "Schlafmodus", night: "Nacht", favorite: "Favorit", favourite: "Favorit", silent: "Leise", quiet: "Leise", turbo: "Turbo", boost: "Boost", strong: "Stark", max: "Max", natural: "Natürlich", natural_wind: "Natürlicher Wind", nature: "Natürlich", straight: "Direkt", straight_wind: "Direkter Wind", direct: "Direkt", direct_wind: "Direkter Wind", standard: "Standard", normal: "Normal", baby: "Baby", low: "Niedrig", middle: "Mittel", medium: "Mittel", mid: "Mittel", high: "Hoch", full: "Voll", fixed: "Fest", off: "Aus", on: "An", vertical: "Vertikal", horizontal: "Horizontal", both: "Beide", none: "Keine", comfort: "Komfort", eco: "Eco", away: "Abwesend", home: "Zuhause", activity: "Aktivität", purifying: "Reinigt", idle: "Leerlauf", inactive: "Inaktiv", purify: "Reinigen",

@@ -377,9 +377,10 @@ export class CaCard extends CaElement {
     m.chips = m.chips || [];
     if (!m.online) m.chips.push(this._chip("mdi:cloud-off-outline", this._t("offline"), "", "", r.id));
     m.variant = caVariant(this._hass, kind, r.id, c.illustration);
+    // `show_controls: false` makes the card read-only: no power button either (the mini card's, the full card's).
     m.powerBtn =
-      m.online && this._showPower(m)
-        ? `<button class="power${(m.powered ?? m.running) ? " on" : ""}" data-action="power" title="${caEsc(this._t("power"))}" aria-label="${caEsc(this._t("power"))}"><ha-icon icon="mdi:power"></ha-icon></button>`
+      m.online && c.show_controls !== false && this._showPower(m)
+        ? `<button class="power${(m.powered ?? m.running) ? " on" : ""}"${m.powerColor ? ` style="--ca-color:${m.powerColor}"` : ""} data-action="power" title="${caEsc(this._t("power"))}" aria-label="${caEsc(this._t("power"))}"><ha-icon icon="mdi:power"></ha-icon></button>`
         : "";
     // The round icon's colour tells the status: an alert in red, a warning in amber, else the state's colour (grey
     // when off or offline).
