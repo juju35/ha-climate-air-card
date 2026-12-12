@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.27.0 - 2026-12-12
+
+### Features
+- **Overview card, `humidity_entity`**: a device of `devices` takes a room humidity sensor, as `temperature_entity` does for the temperature — a humidifier, dehumidifier or diffuser without a sensor of its own (a plain unit on a smart plug) shows the room's humidity on its tile (*On · 44 %*) and on its unfolded card (#143).
+
 ## 2.26.0 - 2026-12-10
 
 ### Features
