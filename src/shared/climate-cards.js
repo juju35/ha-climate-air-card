@@ -177,6 +177,11 @@ export class CaClimateCard extends CaCard {
   _action(action, value) {
     const id = this._r.id;
     if (action === "hvac") this._call("climate", "set_hvac_mode", { entity_id: id, hvac_mode: value });
+    else if (action === "hvac-cycle") this._call("climate", "set_hvac_mode", { entity_id: id, hvac_mode: this._nextOf(this._hvacCycle(), this._val(id)) });
+    else if (action === "fanmode-cycle") {
+      const a = this._st(id).attributes;
+      this._call("climate", "set_fan_mode", { entity_id: id, fan_mode: this._nextOf(a.fan_modes || [], a.fan_mode) });
+    }
     else if (action === "temp") this._step(Number(value));
     else if (action === "temp_low") this._step(Number(value), "low");
     else if (action === "temp_high") this._step(Number(value), "high");
@@ -268,12 +273,33 @@ export class CaClimateCard extends CaCard {
   }
 
   _miniButtons(m) {
+    return [...this._miniTempButtons(m), ...(m.running ? this._miniModeButtons() : [])];
+  }
+
+  _miniTempButtons(m) {
     // A range has four buttons: they stay on the full card, which the mini card unfolds into.
     if (m.range || !this._showTarget(m) || !((this._st(this._r.id).attributes.supported_features || 0) & CA_CLIMATE_TARGET)) return [];
     return [
       ["-1", "mdi:minus", "temp_down"],
       ["1", "mdi:plus", "temp_up"],
     ].map(([v, icon, key]) => `<button class="round" data-action="temp" data-value="${v}" title="${caEsc(this._t(key))}" aria-label="${caEsc(this._t(key))}"><ha-icon icon="${icon}"></ha-icon></button>`);
+  }
+
+  // The modes the mini card's mode button goes through: « off » is left to the power button.
+  _hvacCycle() {
+    return (this._st(this._r.id).attributes.hvac_modes || []).filter((x) => x !== "off");
+  }
+
+  // While it runs, the mini card's buttons for the mode and the fan mode: each moves to the next one.
+  _miniModeButtons() {
+    const id = this._r.id;
+    const a = this._st(id).attributes;
+    const btns = [];
+    if (this._hvacCycle().length > 1)
+      btns.push(this._cycleButton("hvac-cycle", `${this._t("mode")}${this._t("colon")}${this._fmtState(id)}`, CA_MODE_ICONS[this._val(id)] || "mdi:tune-variant"));
+    if ((a.supported_features || 0) & CA_CLIMATE_FAN_MODE && (a.fan_modes || []).length > 1)
+      btns.push(this._cycleButton("fanmode-cycle", `${this._t("fan_mode")}${this._t("colon")}${this._fmtAttr(id, "fan_mode", a.fan_mode)}`, "mdi:fan"));
+    return btns;
   }
 
   static styles = `

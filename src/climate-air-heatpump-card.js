@@ -614,8 +614,12 @@ class ClimateAirHeatpumpCard extends CaClimateCard {
     return lines.join("");
   }
 
+  // A pump driven by a select: its mode moves to the next option (« Off » left to the power button).
   _miniButtons(m) {
-    return this._isClimate() ? super._miniButtons(m) : [];
+    if (this._isClimate()) return super._miniButtons(m);
+    const id = this._r.id;
+    if (!m.running || !id.startsWith("select.") || this._cycleOptions(id).length < 2) return [];
+    return [this._cycleButton("select-cycle", `${this._t("mode")}${this._t("colon")}${this._fmtState(id)}`, "mdi:tune-variant", id)];
   }
 }
 

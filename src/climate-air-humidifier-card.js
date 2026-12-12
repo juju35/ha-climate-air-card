@@ -527,13 +527,26 @@ class ClimateAirHumidifierCard extends CaCard {
     const hum = m.cur != null ? `<div class="line tline"><ha-icon icon="mdi:water-percent"></ha-icon><span><b>${caEsc(this._pct(m.cur))}</b>${caEsc(target)}</span></div>` : "";
     const mode = m.running && m.sub ? caLine(CA_PRESET_ICON(this._st(this._r.id).attributes.mode) || "mdi:tune-variant", m.sub) : "";
     const spray = m.spray != null ? caLine(m.diffuser ? "mdi:scent" : "mdi:spray", `${this._t(m.diffuser ? "intensity" : "spray")} ${caFmtNum(this._intlLang(), m.spray, 0)}`) : "";
-    return [hum, mode, spray, this._tankLine(m), this._filterLine(m.filterState)].join("");
+    return [hum, mode, this._miniFanSpeed(m), spray, this._tankLine(m), this._filterLine(m.filterState)].join("");
   }
 
+  // The speed of the fan entity that drives it (a speed_fan), while it runs.
+  _miniFanSpeed(m) {
+    const id = this._r.ent.speed_fan;
+    if (!m.running || !id || this._r.ent.fan_speed || this._val(id) !== "on") return "";
+    const pct = Number(this._st(id).attributes.percentage ?? 0);
+    return this._miniSpeed(id, pct, `${Math.round(pct)} %`);
+  }
+
+  // While it runs: the mode, and a speed given as a select.
   _miniButtons(m) {
+    if (!m.running) return [];
     const a = this._st(this._r.id).attributes;
-    if (!m.running || (a.available_modes || []).length < 2) return [];
-    return [this._cycleButton("hmode-next", `${this._t("mode")}${this._t("colon")}${m.sub}`, CA_PRESET_ICON(a.mode))];
+    const btns = [];
+    if ((a.available_modes || []).length > 1) btns.push(this._cycleButton("hmode-next", `${this._t("mode")}${this._t("colon")}${m.sub}`, CA_PRESET_ICON(a.mode)));
+    const speed = this._miniSpeedSelectButton(this._r.ent.fan_speed);
+    if (speed) btns.push(speed);
+    return btns;
   }
 }
 

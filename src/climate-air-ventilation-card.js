@@ -279,7 +279,8 @@ class ClimateAirVentilationCard extends CaCard {
   }
 
   _miniInfo(m) {
-    const lines = m.running ? [caBar(m.pct, this._levelText(m), "mdi:fan")] : [];
+    // Levels made of switches keep the bar; a fan entity's speed is a slider.
+    const lines = m.running ? [m.levels ? caBar(m.pct, this._levelText(m), "mdi:fan") : this._miniSpeed(this._r.id, m.pct, this._levelText(m))] : [];
     if (m.running && m.eff != null) lines.push(caLine("mdi:swap-horizontal", `${this._t("heat_recovered")} ${caFmtNum(this._intlLang(), m.eff, 0)} %`));
     const t = m.temps;
     if (t.s != null || t.o != null) {
@@ -289,12 +290,15 @@ class ClimateAirVentilationCard extends CaCard {
     return lines.join("");
   }
 
+  // While it runs: the preset, and the boost.
   _miniButtons(m) {
+    if (!m.running) return [];
+    const mode = this._levelIds().length ? "" : this._miniModeButton(this._r.id);
     const id = this._r.ent.boost;
-    if (!m.running || !id || !this._st(id)) return [];
+    if (!id || !this._st(id)) return mode ? [mode] : [];
     const label = caEsc(this._t("boost"));
     const data = id.startsWith("button.") ? `data-press="${caEsc(id)}"` : `data-toggle="${caEsc(id)}"`;
-    return [`<button class="round${m.boost ? " on" : ""}" ${data} title="${label}" aria-label="${label}" aria-pressed="${!!m.boost}"><ha-icon icon="mdi:fan-plus"></ha-icon></button>`];
+    return [mode, `<button class="round${m.boost ? " on" : ""}" ${data} title="${label}" aria-label="${label}" aria-pressed="${!!m.boost}"><ha-icon icon="mdi:fan-plus"></ha-icon></button>`].filter(Boolean);
   }
 
   static styles = `
