@@ -119,6 +119,11 @@ export class ClimateAirOverviewCard extends CaElement {
     const extSt = o.temperature_entity ? h.states[o.temperature_entity] : null;
     if (extSt) used.push(extSt);
     const extTemp = caNum(extSt);
+    // devices: [{ entity, humidity_entity }]: the room's humidity from a sensor of its own, for a humidifier without
+    // one (a plain unit on a smart plug), as the humidifier card's `entities.humidity` (#143).
+    const humSt = o.humidity_entity ? h.states[o.humidity_entity] : null;
+    if (humSt) used.push(humSt);
+    const extHum = caNum(humSt);
     const item = {
       id,
       kind,
@@ -169,7 +174,7 @@ export class ClimateAirOverviewCard extends CaElement {
       // Grouped by area, a dehumidifier or a diffuser is labelled as such.
       item.kindLabel = hs.dehum ? "dehumidifier" : item.variant === "diffuser" ? "ill_diffuser" : "humidifier";
       const pct = (v) => `${caFmtNum(this._intlLang(), v, 0)} %`;
-      const cur = a.current_humidity != null ? Number(a.current_humidity) : caNum(roleSt("humidity"));
+      const cur = extHum ?? (a.current_humidity != null ? Number(a.current_humidity) : caNum(roleSt("humidity")));
       item.on = hs.on;
       item.color = hs.color;
       item.anim = hs.active ? "bob" : "";
@@ -555,6 +560,7 @@ export class ClimateAirOverviewCard extends CaElement {
       type: `custom:${tag}`,
       entity: item.id,
       ...Object.fromEntries(CA_PLUG_KEYS.filter((k) => o[k] != null).map((k) => [k, o[k]])),
+      ...(item.kind === "humidifier" && o.humidity_entity ? { entities: { humidity: o.humidity_entity } } : {}),
       ...(item.variant ? { illustration: item.variant } : {}),
       ...(this._config.language ? { language: this._config.language } : {}),
     });

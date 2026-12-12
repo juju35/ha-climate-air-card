@@ -1916,6 +1916,23 @@ test("overview: a device's temperature_entity replaces the unit's own temperatur
   assert.match(body, /Off · 23\.8 °C/);
 });
 
+test("overview: a device's humidity_entity gives a humidifier without a sensor its room's humidity, tile and unfolded card (#143)", () => {
+  const h = makeHass();
+  h.states["switch.shellywz"] = { entity_id: "switch.shellywz", state: "on", attributes: { friendly_name: "Venta living room" } };
+  h.entities["switch.shellywz"] = { entity_id: "switch.shellywz", platform: "shelly" };
+  h.states["sensor.living_humidity"] = { entity_id: "sensor.living_humidity", state: "44", attributes: { unit_of_measurement: "%", device_class: "humidity" } };
+  const dev = { entity: "switch.shellywz", type: "humidifier", illustration: "evaporative" };
+  const plain = overview({ zoom: false, devices: [dev] }, h).body;
+  assert.doesNotMatch(plain, /data-id="switch\.shellywz"[\s\S]*?44 %/);
+  const { el, body } = overview({ zoom: false, devices: [{ ...dev, humidity_entity: "sensor.living_humidity" }] }, h);
+  assert.match(body, /data-id="switch\.shellywz"[\s\S]*?· 44 %/);
+  // Unfolded, its card reads the same sensor (`entities.humidity`)
+  el._open = "switch.shellywz";
+  el._zoomed = true;
+  el._render?.();
+  assert.equal(el._detail?._config?.entities?.humidity, "sensor.living_humidity");
+});
+
 test("midea: a purifier driven by its power switch, select fan speeds, tank level and the Midea illustrations", () => {
   const h = makeHass("en", {}, { midea: true });
   // The purifier has no fan entity: its power switch is adopted, not its child lock; the other switches stay out.
