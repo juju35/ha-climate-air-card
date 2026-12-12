@@ -11,7 +11,7 @@
 // The width of an element's whole text in fractional pixels, even while it is cut with an ellipsis (0 when hidden).
 import { caEsc, caFmtNum, caIntlLang, caLang, caNum, caT, caUnavailable, caValueLabel } from "./i18n-helpers.js";
 import { CA_IDLE, CA_PRESET_ICON } from "./colors.js";
-import { CA_TEMP_DEBOUNCE, caAreaName, caChipKey, caDeviceEntities, caDeviceName, caDeviceOf, caFindEntities, caFindKey, caFocusKey, caMoreInfo, caName, caPatchAround, caRestoreFocus, caRoleOf, caTempData, caWrite } from "./device-discovery.js";
+import { CA_FAN_PRESET, CA_FAN_SET_SPEED, CA_TEMP_DEBOUNCE, caAreaName, caChipKey, caDeviceEntities, caDeviceName, caDeviceOf, caFindEntities, caFindKey, caFocusKey, caMoreInfo, caName, caPatchAround, caRestoreFocus, caRoleOf, caTempData, caWrite } from "./device-discovery.js";
 import { CA_KIND_ICONS, caSwitchInfo } from "./climate-cards.js";
 import { CA_FILTER_WARNING, CA_RESET_ARM, caBar, caFilterLevel, caLine, caPill } from "./mini-cards.js";
 import { CA_ART, caPicture, caVariant } from "./illustrations.js";
@@ -774,6 +774,15 @@ export class CaCard extends CaElement {
       this._call("fan", "set_percentage", { entity_id: this._r.id, percentage: level >= count ? 100 : Math.round((level * 100) / count) });
       return;
     }
+    if (action === "preset-cycle") {
+      const a = this._st(value).attributes;
+      this._call("fan", "set_preset_mode", { entity_id: value, preset_mode: this._nextOf(a.preset_modes || [], a.preset_mode) });
+      return;
+    }
+    if (action === "select-cycle") {
+      this._call("select", "select_option", { entity_id: value, option: this._nextOf(this._cycleOptions(value), this._val(value)) });
+      return;
+    }
     if (action === "fspeed") {
       this._call("select", "select_option", { entity_id: this._r.ent.fan_speed, option: value });
       return;
@@ -792,7 +801,7 @@ export class CaCard extends CaElement {
     const id = this._r.id;
     const value = el.value;
     let send;
-    if (d.range === "percentage") send = () => this._call("fan", "set_percentage", { entity_id: id, percentage: Number(value) });
+    if (d.range === "percentage") send = () => this._call("fan", "set_percentage", { entity_id: d.fan || id, percentage: Number(value) });
     else if (d.number) send = () => this._call("number", "set_value", { entity_id: d.number, value: Number(value) });
     else if (d.humidity) send = () => this._call("climate", "set_humidity", { entity_id: id, humidity: Number(value) });
     else if (d.select) send = () => this._call("select", "select_option", { entity_id: d.select, option: value });
@@ -836,9 +845,57 @@ export class CaCard extends CaElement {
   }
 
   // A round button of a mini card that moves to the next option (preset, mode): `label` names it, `icon` shows it.
-  _cycleButton(action, label, icon) {
+  _cycleButton(action, label, icon, value) {
     const t = caEsc(label);
-    return `<button class="round on" data-action="${action}" title="${t}" aria-label="${t}"><ha-icon icon="${icon || "mdi:tune-variant"}"></ha-icon></button>`;
+    const v = value != null ? ` data-value="${caEsc(value)}"` : "";
+    return `<button class="round on" data-action="${action}"${v} title="${t}" aria-label="${t}"><ha-icon icon="${icon || "mdi:tune-variant"}"></ha-icon></button>`;
+  }
+
+  // The option after `cur` in `list` (the first one when `cur` is not in it).
+  _nextOf(list, cur) {
+    return list[(list.indexOf(cur) + 1) % list.length];
+  }
+
+  // The options a select's cycle button goes through: an « Off » option is left to the power button.
+  _cycleOptions(id) {
+    return (this._st(id)?.attributes.options || []).filter((o) => !/^(off|aus|arr[êe]t|stop|apagado|spento|uit)$/i.test(String(o).trim()));
+  }
+
+  // The mini card's mode button of a fan entity: its presets, or the mode select of a device whose fan has a single
+  // preset (Matter purifiers: « auto » on the fan, automatic / manual on a select). "" when there is nothing to change.
+  _miniModeButton(fanId, modeId) {
+    const a = this._st(fanId)?.attributes || {};
+    if ((a.supported_features || 0) & CA_FAN_PRESET && (a.preset_modes || []).length > 1) {
+      const label = a.preset_mode ? this._fmtAttr(fanId, "preset_mode", a.preset_mode) : "—";
+      return this._cycleButton("preset-cycle", `${this._t("preset")}${this._t("colon")}${label}`, CA_PRESET_ICON(a.preset_mode), fanId);
+    }
+    if (modeId && this._avail(modeId) && this._cycleOptions(modeId).length > 1) {
+      const cur = this._val(modeId);
+      return this._cycleButton("select-cycle", `${this._t("mode")}${this._t("colon")}${this._fmtState(modeId)}`, CA_PRESET_ICON(cur), modeId);
+    }
+    return "";
+  }
+
+  // The mini card's speed of a fan entity while it runs: a slider when the card has controls and the fan takes a
+  // percentage, else the bar. `text` is the value shown next to it.
+  _miniSpeed(fanId, pct, text) {
+    const st = fanId && this._st(fanId);
+    const a = st?.attributes || {};
+    if (this._config.show_controls === false || !st || st.state !== "on" || !fanId.startsWith("fan.") || !((a.supported_features || 0) & CA_FAN_SET_SPEED))
+      return caBar(pct, text, "mdi:fan");
+    const step = Math.max(1, Number(a.percentage_step) || 1);
+    const label = caEsc(this._t("speed"));
+    return (
+      `<div class="mbar mslider"><ha-icon icon="mdi:fan"></ha-icon>` +
+      `<input type="range" min="${step}" max="100" step="${step}" value="${Math.max(step, pct)}" data-range="percentage" data-fan="${caEsc(fanId)}" aria-label="${label}" style="--p:${Math.max(0, Math.min(100, pct))}%">` +
+      `<span class="v">${caEsc(text)}</span></div>`
+    );
+  }
+
+  // The mini card's button for a speed given as a select (Midea's « Fan speed »): it moves to the next speed.
+  _miniSpeedSelectButton(id) {
+    if (!id || !this._avail(id) || this._cycleOptions(id).length < 2) return "";
+    return this._cycleButton("select-cycle", `${this._t("speed")}${this._t("colon")}${this._fmtState(id)}`, "mdi:speedometer", id);
   }
 
   // The device's other switches (eco, display, self clean…) as option toggles.

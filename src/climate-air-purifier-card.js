@@ -196,7 +196,10 @@ class ClimateAirPurifierCard extends CaCard {
     const filter = filterState.pct;
     const status = on ? (this._avail(ent.status) ? this._fmtState(ent.status) : this._t("st_purifying")) : this._t("st_off");
     const preset = st.attributes.preset_mode;
-    const modeSub = preset ? this._fmtAttr(r.id, "preset_mode", preset) : this._avail(ent.mode) ? this._fmtState(ent.mode) : "";
+    // A fan with a single preset (Matter: « auto ») says little: its mode select tells the mode (automatic / manual).
+    const fewPresets = (st.attributes.preset_modes || []).length < 2;
+    const modeSub = this._avail(ent.mode) && (fewPresets || !preset) ? this._fmtState(ent.mode) : preset ? this._fmtAttr(r.id, "preset_mode", preset) : "";
+    const modeIcon = this._avail(ent.mode) && (fewPresets || !preset) ? this._val(ent.mode) : preset;
     const chips = [];
     const filterChip = this._filterChip(filterState);
     if (filterChip) chips.push(filterChip);
@@ -215,6 +218,7 @@ class ClimateAirPurifierCard extends CaCard {
       filter,
       filterState,
       preset,
+      modeIcon,
       chips,
       aqColor,
       display: pm25 != null ? caFmtNum(this._intlLang(), pm25, 0) : aqi != null ? caFmtNum(this._intlLang(), aqi, 0) : "",
@@ -270,11 +274,7 @@ class ClimateAirPurifierCard extends CaCard {
     const id = this._r.id;
     if (action === "preset") this._call("fan", "set_preset_mode", { entity_id: id, preset_mode: value });
     else if (action === "mode") this._call("select", "select_option", { entity_id: this._r.ent.mode, option: value });
-    else if (action === "preset-next") {
-      const list = this._st(id).attributes.preset_modes || [];
-      const next = list[(list.indexOf(this._st(id).attributes.preset_mode) + 1) % list.length];
-      this._call("fan", "set_preset_mode", { entity_id: id, preset_mode: next });
-    } else super._action(action, value);
+    else super._action(action, value);
   }
 
   // The compact mini card's lines show the mode while it runs.
@@ -288,16 +288,18 @@ class ClimateAirPurifierCard extends CaCard {
       const v = m.pm25 != null ? `PM2.5 ${caFmtNum(this._intlLang(), m.pm25, 0)} µg/m³` : `AQI ${caFmtNum(this._intlLang(), m.aqi, 0)}`;
       lines.push(`<div class="line aqline"><ha-icon icon="mdi:blur"></ha-icon><span><b>${caEsc(v)}</b>${m.aq ? ` · ${caEsc(this._aqText(m))}` : ""}</span></div>`);
     } else if (m.aq) lines.push(`<div class="line aqline"><ha-icon icon="mdi:blur"></ha-icon><span><b>${caEsc(this._aqText(m))}</b></span></div>`);
-    if (m.running) lines.push(caBar(m.pct, `${Math.round(m.pct)} %`, "mdi:fan"));
-    if (m.running && m.sub) lines.push(caLine(CA_PRESET_ICON(m.preset) || "mdi:tune-variant", m.sub));
+    if (m.running) lines.push(this._miniSpeed(this._r.id, m.pct, `${Math.round(m.pct)} %`));
+    if (m.running && m.sub) lines.push(caLine(CA_PRESET_ICON(m.modeIcon) || "mdi:tune-variant", m.sub));
     lines.push(this._filterLine(m.filterState));
     return lines.join("");
   }
 
+  // While it runs: the mode (presets, or the mode select), and a speed given as a select (Midea).
   _miniButtons(m) {
-    const a = this._st(this._r.id).attributes;
-    if (!m.running || !((a.supported_features || 0) & CA_FAN_PRESET) || (a.preset_modes || []).length < 2) return [];
-    return [this._cycleButton("preset-next", `${this._t("preset")}${this._t("colon")}${m.sub}`, CA_PRESET_ICON(m.preset))];
+    if (!m.running) return [];
+    const r = this._r;
+    const f = this._st(r.id).attributes.supported_features || 0;
+    return [this._miniModeButton(r.id, r.ent.mode), f & CA_FAN_SET_SPEED ? "" : this._miniSpeedSelectButton(r.ent.fan_speed)].filter(Boolean);
   }
 
   static styles = `

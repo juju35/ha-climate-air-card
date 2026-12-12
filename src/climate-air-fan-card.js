@@ -506,7 +506,7 @@ class ClimateAirFanCard extends CaCard {
   _miniInfo(m) {
     if (m.plug) return this._plugMiniInfo(m);
     const lines = [];
-    if (m.running) lines.push(caBar(m.pct, `${Math.round(m.pct)} %`, "mdi:fan"));
+    if (m.running) lines.push(this._miniSpeed(this._r.id, m.pct, `${Math.round(m.pct)} %`));
     if (m.running && m.sub) lines.push(caLine(CA_PRESET_ICON(m.preset) || "mdi:tune-variant", m.sub));
     const sensors = this._config.show_sensors ? ["temperature", "humidity"].map((role) => this._fmtSensor(this._r.ent[role])).filter(Boolean) : [];
     if (sensors.length) lines.push(caLine("mdi:thermometer", sensors.join(" · ")));
@@ -525,7 +525,7 @@ class ClimateAirFanCard extends CaCard {
     return lines.join("");
   }
 
-  // The oscillation while it runs, and the light of a fan that has one (a ceiling fan), even when it is off.
+  // The preset and the oscillation while it runs, and the light of a fan that has one (a ceiling fan), even when it is off.
   _miniButtons(m) {
     if (m.plug) {
       if (!m.running || !this._ir().oscillate) return [];
@@ -536,6 +536,8 @@ class ClimateAirFanCard extends CaCard {
     }
     const f = this._st(this._r.id).attributes.supported_features || 0;
     const btns = [];
+    const mode = m.running ? this._miniModeButton(this._r.id) : "";
+    if (mode) btns.push(mode);
     if (m.running && f & CA_FAN_OSCILLATE) {
       const label = caEsc(this._t("oscillation"));
       btns.push(

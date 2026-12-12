@@ -247,7 +247,9 @@ The source side changes with `source` (and its `ground_type` / `water_type` vari
 
 `custom:climate-air-purifier-mini-card`, `custom:climate-air-fan-mini-card`, `custom:climate-air-aircon-mini-card`, `custom:climate-air-heatpump-mini-card`, `custom:climate-air-humidifier-mini-card`, `custom:climate-air-ventilation-mini-card` — The device on two lines, for a compact dashboard.
 
-- The illustrated header (animated too, the detail button at its top right), the key reading (PM2.5, speed, temperatures, the heat pump's tank and outdoor temperature, the humidifier's humidity and tank) and round buttons: power, plus the preset (purifier), the mode (humidifier), boost (ventilation), the oscillation and the light of a ceiling fan (fan) or − / + for the target (air conditioner, heat pump with a climate entity)
+- The illustrated header (animated too, the detail button at its top right), the key reading (PM2.5, speed, temperatures, the heat pump's tank and outdoor temperature, the humidifier's humidity and tank) and round buttons: power, plus the mode (each tap moves to the next one), boost (ventilation), the oscillation and the light of a ceiling fan (fan) or − / + for the target (air conditioner, heat pump with a climate entity)
+- **Mode from the folded card**, while the device runs: the preset of a purifier, fan or ventilation unit — or, when its fan has a single preset (Matter purifiers: *auto*), its mode select (*Automatic* / *Manual*); the humidifier's mode; the air conditioner's or heat pump's mode and fan mode (*Off* stays on the power button); the mode select of a heat pump driven by one
+- **Speed from the folded card**: the speed bar of a purifier, fan, ventilation unit or humidifier fan becomes a slider while it runs; a speed given as a select (Midea) gets a round button moving to the next speed. `show_controls: false` keeps the plain bar and no buttons
 - The **detail** button (top right) unfolds the full card, and back, as does a click anywhere else (`zoom: false` removes it)
 
 | Air purifier | Fan | Air conditioner | Heat pump |

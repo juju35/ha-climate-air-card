@@ -2059,3 +2059,50 @@ test("midea: no false matches outside Midea, speeds only while running, a child 
   card._onClick({ composedPath: () => [{ dataset: { toggle: "lock.office_purifier_child_lock" } }] });
   assert.deepEqual(JSON.parse(JSON.stringify(lk.calls.at(-1))), ["lock", "unlock", { entity_id: "lock.office_purifier_child_lock" }]);
 });
+
+// The mini cards: the mode and the speed change from the folded card too.
+const lastCall = (h) => JSON.parse(JSON.stringify(h.calls.at(-1)));
+
+test("purifier mini card: a single fan preset leaves the mode to its select (Matter), the speed is a slider", () => {
+  const fan = "fan.living_room_purifier_air_purifier";
+  const h = makeHass("en", { [fan]: { preset_modes: ["auto"], preset_mode: "auto", percentage: 7, percentage_step: 1 } });
+  h.states["select.living_room_purifier_mode"] = { entity_id: "select.living_room_purifier_mode", state: "automatic", attributes: { friendly_name: "Mode", options: ["automatic", "manual"] } };
+  h.entities["select.living_room_purifier_mode"] = { entity_id: "select.living_room_purifier_mode", device_id: "dev_p1", platform: "mock" };
+  const el = mount(lib, "climate-air-purifier-mini-card", { entity: fan, entities: { mode: "select.living_room_purifier_mode" } }, h);
+  const out = html(el);
+  assert.match(out, /data-action="select-cycle" data-value="select\.living_room_purifier_mode"/);
+  assert.match(out, /class="mbar mslider"><ha-icon icon="mdi:fan"><\/ha-icon><input type="range"[^>]*data-range="percentage" data-fan="fan\.living_room_purifier_air_purifier"/);
+  el._onClick({ composedPath: () => [{ dataset: { action: "select-cycle", value: "select.living_room_purifier_mode" } }] });
+  assert.deepEqual(lastCall(h), ["select", "select_option", { entity_id: "select.living_room_purifier_mode", option: "manual" }]);
+  el._pointer = true;
+  el._onChange({ target: { dataset: { range: "percentage", fan }, value: "40", type: "range", blur() {} } });
+  assert.deepEqual(lastCall(h), ["fan", "set_percentage", { entity_id: fan, percentage: 40 }]);
+});
+
+test("purifier and fan mini cards: the presets cycle", () => {
+  const h = makeHass();
+  const el = mount(lib, "climate-air-purifier-mini-card", { entity: "fan.living_room_purifier_air_purifier" }, h);
+  assert.match(html(el), /data-action="preset-cycle" data-value="fan\.living_room_purifier_air_purifier"/);
+  el._onClick({ composedPath: () => [{ dataset: { action: "preset-cycle", value: "fan.living_room_purifier_air_purifier" } }] });
+  assert.deepEqual(lastCall(h), ["fan", "set_preset_mode", { entity_id: "fan.living_room_purifier_air_purifier", preset_mode: "Sleep" }]);
+  const fan = html(mount(lib, "climate-air-fan-mini-card", { entity: "fan.bedroom_fan_fan" }, makeHass()));
+  assert.match(fan, /data-action="preset-cycle" data-value="fan\.bedroom_fan_fan"/);
+  assert.match(fan, /class="mbar mslider"/);
+  // Read-only: the bar, no buttons.
+  const ro = html(mount(lib, "climate-air-fan-mini-card", { entity: "fan.bedroom_fan_fan", show_controls: false }, makeHass()));
+  assert.doesNotMatch(ro, /class="mbar mslider"|preset-cycle/);
+});
+
+test("air conditioner mini card: the mode and the fan mode cycle, off left to the power button", () => {
+  const h = makeHass();
+  const el = mount(lib, "climate-air-aircon-mini-card", { entity: "climate.air_conditioner" }, h);
+  const out = html(el);
+  assert.match(out, /data-action="hvac-cycle"/);
+  assert.match(out, /data-action="fanmode-cycle"/);
+  el._onClick({ composedPath: () => [{ dataset: { action: "hvac-cycle" } }] });
+  assert.deepEqual(lastCall(h), ["climate", "set_hvac_mode", { entity_id: "climate.air_conditioner", hvac_mode: "dry" }]);
+  el._onClick({ composedPath: () => [{ dataset: { action: "fanmode-cycle" } }] });
+  assert.deepEqual(lastCall(h), ["climate", "set_fan_mode", { entity_id: "climate.air_conditioner", fan_mode: "silent" }]);
+  const off = html(mount(lib, "climate-air-aircon-mini-card", { entity: "climate.air_conditioner" }, makeHass("en", { "climate.air_conditioner": { state: "off" } })));
+  assert.doesNotMatch(off, /hvac-cycle|fanmode-cycle/);
+});

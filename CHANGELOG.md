@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.28.0 - 2026-12-12
+
+### Features
+- **Mini cards — mode and speed from the folded card**: while the device runs, a round button moves to the next mode — the preset of a purifier, fan or ventilation unit, the humidifier's mode, the air conditioner's or heat pump's mode and fan mode (*Off* left to the power button), the mode select of a heat pump driven by one — and the speed bar of a purifier, fan, ventilation unit or humidifier fan becomes a slider; a speed given as a select (Midea) gets its own round button. `show_controls: false` keeps the folded card read-only.
+
+### Fixes
+- **Purifier with a single fan preset (Matter: *auto*)**: its mode comes from its mode select (*Automatic* / *Manual*), shown on the cards and changed from the mini card, instead of the fan's lone preset that could not be changed.
+
 ## 2.27.0 - 2026-12-12
 
 ### Features

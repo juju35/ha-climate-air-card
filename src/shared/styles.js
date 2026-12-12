@@ -137,7 +137,9 @@ export const CA_STYLES = `${CA_ART_STYLES}
   .line.parts > span { white-space: normal; overflow: visible; }
   .line.parts .pt { white-space: nowrap; }
   .line b { color: var(--primary-text-color); font-weight: 500; }
-  .mcontrols { display: flex; gap: 6px; flex-shrink: 0; }
+  .mcontrols { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; flex-shrink: 0; }
+  /* The mini card's speed slider: the bar's line, its thumb draggable. */
+  .mbar.mslider input[type=range] { height: 20px; }
   ha-card.mini .power { width: 40px; height: 40px; }
 
   /* A pill whose whole label does not fit (caFitPills) keeps only its dot: its text is clipped, still read by screen
