@@ -538,13 +538,14 @@ class ClimateAirHumidifierCard extends CaCard {
     return this._miniSpeed(id, pct, `${Math.round(pct)} %`);
   }
 
-  // While it runs: the mode, and a speed given as a select.
+  // The mode even when it is off, as on the full card; while it runs, a speed given as a select.
   _miniButtons(m) {
-    if (!m.running) return [];
-    const a = this._st(this._r.id).attributes;
+    const id = this._r.id;
+    const a = this._st(id).attributes;
     const btns = [];
-    if ((a.available_modes || []).length > 1) btns.push(this._cycleButton("hmode-next", `${this._t("mode")}${this._t("colon")}${m.sub}`, CA_PRESET_ICON(a.mode)));
-    const speed = this._miniSpeedSelectButton(this._r.ent.fan_speed);
+    if ((a.available_modes || []).length > 1)
+      btns.push(this._cycleButton("hmode-next", `${this._t("mode")}${this._t("colon")}${a.mode ? this._fmtAttr(id, "mode", a.mode) : "—"}`, CA_PRESET_ICON(a.mode)));
+    const speed = m.running ? this._miniSpeedSelectButton(this._r.ent.fan_speed) : "";
     if (speed) btns.push(speed);
     return btns;
   }

@@ -105,6 +105,7 @@ export const caMini = (Base) =>
     }
 
     _miniHtml(m) {
+      this._miniRunning = !!m.running;
       const btns = [...(m.online && this._config.show_controls ? this._miniButtons(m) : []), m.powerBtn].filter(Boolean);
       const chips = m.chips.filter((x) => x.includes("chip warn") || x.includes("chip alert") || !m.online);
       // The banner's subtitle: the mode, or the room when the compact lines show the mode (see _subInBody).

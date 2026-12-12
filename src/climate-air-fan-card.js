@@ -525,7 +525,8 @@ class ClimateAirFanCard extends CaCard {
     return lines.join("");
   }
 
-  // The preset and the oscillation while it runs, and the light of a fan that has one (a ceiling fan), even when it is off.
+  // The preset (even when it is off, as on the full card), the oscillation while it runs, and the light of a fan that
+  // has one (a ceiling fan), even when it is off.
   _miniButtons(m) {
     if (m.plug) {
       if (!m.running || !this._ir().oscillate) return [];
@@ -536,7 +537,7 @@ class ClimateAirFanCard extends CaCard {
     }
     const f = this._st(this._r.id).attributes.supported_features || 0;
     const btns = [];
-    const mode = m.running ? this._miniModeButton(this._r.id) : "";
+    const mode = this._miniModeButton(this._r.id);
     if (mode) btns.push(mode);
     if (m.running && f & CA_FAN_OSCILLATE) {
       const label = caEsc(this._t("oscillation"));
