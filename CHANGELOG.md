@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.28.2 - 2026-12-13
+
+### Fixes
+- **Air conditioner and heat pump mini cards — one power button while off**: the folded card of a `climate` entity no longer shows its mode button while the mode is *off*: it drew a second power icon next to the power button, and pressing it started the first mode (#147). The mode button comes back once the device runs, idle included; the other mini cards and the full cards are unchanged.
+
 ## 2.28.1 - 2026-12-12
 
 ### Fixes
