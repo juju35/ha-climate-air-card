@@ -2103,15 +2103,16 @@ test("air conditioner mini card: the mode and the fan mode cycle, off left to th
   assert.deepEqual(lastCall(h), ["climate", "set_hvac_mode", { entity_id: "climate.air_conditioner", hvac_mode: "dry" }]);
   el._onClick({ composedPath: () => [{ dataset: { action: "fanmode-cycle" } }] });
   assert.deepEqual(lastCall(h), ["climate", "set_fan_mode", { entity_id: "climate.air_conditioner", fan_mode: "silent" }]);
-  // Off: the mode stays (unlit), as on the full card; the fan mode waits for it to run.
-  const hOff = makeHass("en", { "climate.air_conditioner": { state: "off" } });
-  const elOff = mount(lib, "climate-air-aircon-mini-card", { entity: "climate.air_conditioner" }, hOff);
-  const off = html(elOff);
-  assert.match(off, /<button class="round" data-action="hvac-cycle"/);
-  assert.doesNotMatch(off, /fanmode-cycle/);
-  elOff._onClick({ composedPath: () => [{ dataset: { action: "hvac-cycle" } }] });
-  assert.equal(lastCall(hOff)[1], "set_hvac_mode");
-  assert.notEqual(lastCall(hOff)[2].hvac_mode, "off");
+  // Off: only the power button — the mode button would draw a second power icon (#147); the fan mode waits too.
+  const off = html(mount(lib, "climate-air-aircon-mini-card", { entity: "climate.air_conditioner" }, makeHass("en", { "climate.air_conditioner": { state: "off" } })));
+  assert.doesNotMatch(off, /hvac-cycle|fanmode-cycle/);
+  assert.equal((off.match(/icon="mdi:power"/g) || []).length, 1);
+  // Idle (target reached, mode still on): the mode button stays.
+  const idle = html(mount(lib, "climate-air-aircon-mini-card", { entity: "climate.air_conditioner" }, makeHass("en", { "climate.air_conditioner": { state: "cool", hvac_action: "idle" } })));
+  assert.match(idle, /data-action="hvac-cycle"/);
+  // The full card keeps its mode row while off.
+  const full = html(mount(lib, "climate-air-aircon-card", { entity: "climate.air_conditioner" }, makeHass("en", { "climate.air_conditioner": { state: "off" } })));
+  assert.match(full, /cool/);
 });
 
 test("mini cards: the mode changes from the folded card while the device is off too", () => {

@@ -290,13 +290,14 @@ export class CaClimateCard extends CaCard {
     return (this._st(this._r.id).attributes.hvac_modes || []).filter((x) => x !== "off");
   }
 
-  // The mini card's buttons for the mode (even when it is off, as on the full card) and, while it runs, the fan mode:
-  // each moves to the next one.
+  // The mini card's buttons for the mode and, while it runs, the fan mode: each moves to the next one. While the mode is
+  // « off » the mode button is left out: its icon would be the power one, a second power button next to the real one
+  // (#147); idle and the other modes keep it.
   _miniModeButtons(m) {
     const id = this._r.id;
     const a = this._st(id).attributes;
     const btns = [];
-    if (this._hvacCycle().length > 1)
+    if (this._hvacCycle().length > 1 && this._val(id) !== "off")
       btns.push(this._cycleButton("hvac-cycle", `${this._t("mode")}${this._t("colon")}${this._fmtState(id)}`, CA_MODE_ICONS[this._val(id)] || "mdi:tune-variant"));
     if (m.running && (a.supported_features || 0) & CA_CLIMATE_FAN_MODE && (a.fan_modes || []).length > 1)
       btns.push(this._cycleButton("fanmode-cycle", `${this._t("fan_mode")}${this._t("colon")}${this._fmtAttr(id, "fan_mode", a.fan_mode)}`, "mdi:fan"));
