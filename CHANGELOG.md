@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.29.0 - 2026-12-15
+
+### Features
+- Add two-speed controls, a timed boost, power monitoring and a Home Assistant example package for exclusive relays.
+
 ## 2.28.2 - 2026-12-13
 
 ### Fixes
