@@ -1,6 +1,11 @@
 // CA_I18N, CA_VALUES — "sr"; a missing key falls back to English.
 export default {
   CA_I18N: {
+    vmc_low: "Мала брзина",
+    vmc_high: "Велика брзина",
+    vmc_done: "Заврши појачање",
+    vmc_return: "Мала брзина у {time}",
+    vmc_fault: "Снага мотора је прениска",
     purifier: "Пречишћивач ваздуха",
     fan: "Вентилатор",
     aircon: "Клима уређај",

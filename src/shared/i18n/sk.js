@@ -1,6 +1,11 @@
 // CA_I18N, CA_VALUES — "sk"; a missing key falls back to English.
 export default {
   CA_I18N: {
+    vmc_low: "Low speed",
+    vmc_high: "High speed",
+    vmc_done: "End boost",
+    vmc_return: "Low speed at {time}",
+    vmc_fault: "Motor power too low",
     purifier: "Čistička vzduchu",
     fan: "Ventilátor",
     aircon: "Klimatizácia",

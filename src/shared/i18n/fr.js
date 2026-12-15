@@ -1,6 +1,11 @@
 // CA_I18N, CA_VALUES — "fr"; a missing key falls back to English.
 export default {
   CA_I18N: {
+    vmc_low: "Petite vitesse",
+    vmc_high: "Grande vitesse",
+    vmc_done: "Terminer",
+    vmc_return: "Retour en petite vitesse à {time}",
+    vmc_fault: "Puissance moteur trop faible",
     purifier: "Purificateur",
     fan: "Ventilateur",
     aircon: "Climatiseur",

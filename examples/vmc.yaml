@@ -1,0 +1,86 @@
+# Home Assistant package for one two-speed unit with mutually exclusive relays.
+# Substitute both entity IDs. Keep the hardware interlock enabled.
+timer:
+  vmc_boost:
+    restore: true
+input_boolean:
+  vmc_return_pending:
+    name: VMC return pending
+script:
+  vmc_speed:
+    alias: VMC speed
+    mode: queued
+    max: 5
+    sequence:
+      - variables:
+          low: switch.vmc_l1
+          high: switch.vmc_l2
+          target: "{{ speed | int(-1) }}"
+          duration: "{{ minutes | default(0) | int(-1) }}"
+      - condition: template
+        value_template: "{{ target in [0,1,2] and duration in [0,15,30,60] and (duration == 0 or target == 2) and low != high }}"
+      - if: "{{ return_only | default(false) }}"
+        then:
+          - condition: state
+            entity_id: input_boolean.vmc_return_pending
+            state: 'on'
+          - condition: state
+            entity_id: timer.vmc_boost
+            state: idle
+      - if: "{{ duration > 0 }}"
+        then:
+          - action: input_boolean.turn_on
+            target:
+              entity_id: input_boolean.vmc_return_pending
+          - action: timer.start
+            target:
+              entity_id: timer.vmc_boost
+            data:
+              duration: "{{ duration * 60 }}"
+        else:
+          - action: timer.cancel
+            target:
+              entity_id: timer.vmc_boost
+      - action: homeassistant.turn_off
+        target:
+          entity_id: "{{ [low, high] if target == 0 else (high if target == 1 else low) }}"
+      - wait_template: "{{ (target == 1 or is_state(low,'off')) and (target == 2 or is_state(high,'off')) }}"
+        timeout: '00:00:10'
+        continue_on_timeout: false
+      - if: "{{ target != 0 }}"
+        then:
+          - action: homeassistant.turn_on
+            target:
+              entity_id: "{{ low if target == 1 else high }}"
+          - wait_template: "{{ is_state(low if target == 1 else high, 'on') }}"
+            timeout: '00:00:10'
+            continue_on_timeout: false
+      - if: "{{ duration == 0 }}"
+        then:
+          - action: input_boolean.turn_off
+            target:
+              entity_id: input_boolean.vmc_return_pending
+automation:
+  - alias: VMC return after boost
+    id: climate_air_vmc_return
+    triggers:
+      - trigger: event
+        event_type: timer.finished
+        event_data:
+          entity_id: timer.vmc_boost
+      - trigger: homeassistant
+        event: start
+      - trigger: time_pattern
+        minutes: "/1"
+    conditions:
+      - condition: state
+        entity_id: input_boolean.vmc_return_pending
+        state: 'on'
+      - condition: state
+        entity_id: timer.vmc_boost
+        state: idle
+    actions:
+      - action: script.vmc_speed
+        data:
+          speed: 1
+          return_only: true

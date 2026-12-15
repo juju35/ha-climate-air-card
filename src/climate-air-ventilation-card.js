@@ -99,7 +99,65 @@ class ClimateAirVentilationCard extends CaCard {
   }
 
   _extraIds() {
-    return this._levelIds();
+    const c = this._config;
+    return [...this._levelIds(), c.boost_timer, c.speed_script, c.boost_reason, c.speed_state, c.energy];
+  }
+
+  _showPower() {
+    return !this._config.two_speed || this._config.show_stop === true;
+  }
+
+  disconnectedCallback() {
+    clearInterval(this._ventTick);
+    this._ventTick = null;
+    super.disconnectedCallback();
+  }
+
+  _ventTimer() {
+    const st = this._st(this._config.boost_timer);
+    const end = st?.state === "active" ? Date.parse(st.attributes.finishes_at) : NaN;
+    const left = end - Date.now();
+    if (left > 0 && this.isConnected && !this._ventTick) {
+      this._ventTick = setInterval(() => {
+        this._sig = null;
+        this._update();
+      }, 15000);
+    } else if (!(left > 0) && this._ventTick) {
+      clearInterval(this._ventTick);
+      this._ventTick = null;
+    }
+    if (!(left > 0)) return null;
+    const seconds = String(st.attributes.duration || "").split(":").reduce((n, v) => n * 60 + Number(v), 0);
+    return { end, minutes: Math.ceil(left / 60000), duration: seconds / 60, progress: seconds > 0 ? Math.max(0, 100 - left / (seconds * 10)) : null };
+  }
+
+  _speedName(n) {
+    return this._t(n === 2 ? "vmc_high" : n === 1 ? "vmc_low" : "st_off");
+  }
+
+  _timedControl() {
+    const c = this._config;
+    return c.speed_script?.startsWith("script.") && this._avail(c.speed_script) && c.boost_timer?.startsWith("timer.") && this._avail(c.boost_timer);
+  }
+
+  _speedCommand(value) {
+    const c = this._config;
+    if (!c.show_controls || !["1", "2", "15", "30", "60", "0"].includes(value) || (value === "0" && !c.show_stop)) return;
+    const minutes = Number(value) > 2 ? Number(value) : 0;
+    const speed = minutes ? 2 : Number(value);
+    if (c.speed_script) {
+      if (!this._timedControl()) return;
+      return this._call("script", "turn_on", { entity_id: c.speed_script, variables: { speed, minutes } });
+    }
+    if (minutes || this._levelIds().length) return;
+    const id = this._r.id;
+    const option = c.speed_options?.[speed - 1];
+    if (id.startsWith("select.")) {
+      if (option) this._call("select", "select_option", { entity_id: id, option });
+    } else if (id.startsWith("fan.")) {
+      if (option) this._call("fan", "set_preset_mode", { entity_id: id, preset_mode: option });
+      else this._call("fan", "set_percentage", { entity_id: id, percentage: speed * 50 });
+    }
   }
 
   // Sets level n (0: every switch off). Switches go off before others come on, so two exclusive channels never run
@@ -132,19 +190,28 @@ class ClimateAirVentilationCard extends CaCard {
   _model(r) {
     const { ent } = r;
     const { state, attributes: a } = this._st(r.id);
+    const c = this._config;
+    const dual = !!c.two_speed;
+    const timer = dual ? this._ventTimer() : null;
+    const options = c.speed_options;
+    const current = r.id.startsWith("select.") ? state : a.preset_mode;
+    const nativeLevel = options ? options.indexOf(current) + 1 : state === "on" ? (a.percentage > 50 ? 2 : 1) : 0;
     const levels = this._levelIds().length;
-    const level = levels ? this._level() : null;
-    const on = levels ? level > 0 : state === "on";
+    const level = levels ? this._level() : dual ? nativeLevel : null;
+    const on = levels || dual ? level > 0 : state === "on";
     const [pct, preset] = !on ? [0, null] : levels ? [(level / levels) * 100, null] : [Number(a.percentage ?? 0), a.preset_mode];
     const t = { o: this._num(ent.air_outdoor_temp), s: this._num(ent.air_supply_temp), e: this._num(ent.air_extract_temp), x: this._num(ent.air_exhaust_temp) };
     const bypass = ent.bypass ? caVentBypass(this._st(ent.bypass)) : null;
     // With the bypass open the air goes round the exchanger: no heat is recovered, so none is shown.
     const eff = on && !bypass ? caVentEfficiency(this._num(ent.efficiency), t) : null;
     const boostSt = this._st(ent.boost);
-    const boost = on && (/boost|turbo|intensiv|party|max/i.test(preset || "") || (boostSt?.entity_id.startsWith("switch.") && boostSt.state === "on"));
+    const boost = !!timer || (on && (/boost|turbo|intensiv|party|max/i.test(preset || "") || (boostSt?.entity_id.startsWith("switch.") && boostSt.state === "on")));
     const filter = this._filterState(ent);
     const chips = [];
-    if (boost) chips.push(this._chip("mdi:fan-plus", this._t("boost"), "tint", "", ent.boost || r.id));
+    const power = this._num(ent.power);
+    const fault = dual && on && power != null && power < Number(c.motor_min_power);
+    if (fault) chips.push(this._chip("mdi:alert", this._t("vmc_fault"), "alert", "", ent.power));
+    if (boost && !timer) chips.push(this._chip("mdi:fan-plus", this._t("boost"), "tint", "", ent.boost || r.id));
     // The bypass as a chip when the air streams (which say it) are not drawn.
     const drawn = [t.o, t.s, t.e, t.x].filter((v) => v != null).length >= 2;
     if (bypass != null && !drawn) chips.push(this._chip(bypass ? "mdi:valve-open" : "mdi:valve-closed", this._t(bypass ? "bypass_open" : "bypass_closed"), bypass ? "tint" : "", "", ent.bypass));
@@ -155,7 +222,9 @@ class ClimateAirVentilationCard extends CaCard {
       color: on ? CA_FAN_COLOR : CA_IDLE,
       statusText: on ? (boost ? this._t("boost") : this._t("st_on")) : this._t("st_off"),
       sub: preset ? this._fmtAttr(r.id, "preset_mode", preset) : "",
-      pct,
+      pct: dual ? level * 50 : pct,
+      dual, timer, fault,
+      speedName: dual ? this._fmtSensor(c.speed_state) || this._speedName(level) : "",
       level,
       levels,
       preset,
@@ -176,6 +245,14 @@ class ClimateAirVentilationCard extends CaCard {
 
   // The heat recovered in big (its efficiency), else the airflow, else the speed; the level and the airflow under it.
   _heroInfo(m) {
+    if (m.dual) {
+      const t = m.timer;
+      if (!t) return `<div class="big"><span class="state-big">${caEsc(m.speedName)}</span></div>`;
+      const time = new Date(t.end).toLocaleTimeString(this._intlLang(), { hour: "2-digit", minute: "2-digit" });
+      const reason = this._fmtSensor(this._config.boost_reason);
+      return `<div class="big"><span class="val">${t.minutes}<small> min</small></span><span class="lbl">${caEsc(this._t("vmc_return", { time }))}</span></div>` +
+        (reason ? caLine("mdi:fan-plus", reason) : "") + (t.progress != null ? caBar(t.progress, this._t("boost"), "mdi:timer-outline") : "");
+    }
     if (!m.running) return `<div class="big"><span class="state-big">${caEsc(m.statusText)}</span></div>`;
     const lang = this._intlLang();
     const level = [m.sub, this._levelText(m)].filter(Boolean).join(" · ");
@@ -258,6 +335,15 @@ class ClimateAirVentilationCard extends CaCard {
         ? `<button class="toggle" data-press="${caEsc(ent.boost)}"${this._avail(ent.boost) ? "" : " disabled"}><ha-icon icon="mdi:fan-plus"></ha-icon>${caEsc(this._t("boost"))}</button>`
         : this._toggle(ent.boost, this._t("boost"), "mdi:fan-plus")
       : "";
+    if (m.dual) {
+      const controls = this._config.show_controls && (this._config.speed_script ? this._timedControl() : !ids.length);
+      const speeds = controls ? this._segments("vmc", ["1", "2"], String(m.level), (n) => this._speedName(Number(n)), null) : "";
+      const times = m.timer ? ["15", "30", "60", "1"] : ["15", "30", "60"];
+      const timed = controls && this._timedControl() ? this._segments("vmc", times, String(m.timer?.duration), (v) => v === "1" ? this._t("vmc_done") : v + " min", null) : "";
+      const energy = this._fmtSensor(this._config.energy);
+      if (energy && m.showSensors) sensors.push(this._chip("mdi:lightning-bolt-outline", energy, "", "", this._config.energy));
+      return this._section("", speeds) + this._section("", (sensors.length ? `<div class="chips">${sensors.join("")}</div>` : "") + filter + filterDays) + this._section(this._t("boost"), timed, "mdi:fan-plus");
+    }
     const toggles = this._toggles([boost, this._filterResetButton(m.filter, ent.filter_reset)]);
     return (
       this._section(this._t("air_flows"), streams, "mdi:swap-horizontal") +
@@ -269,6 +355,10 @@ class ClimateAirVentilationCard extends CaCard {
 
   // A preset or a level for the fan entity; anything else (power, filter reset) as every card does.
   _action(action, value) {
+    if (this._config.two_speed) {
+      if (action === "vmc") return this._speedCommand(value);
+      if (action === "power") return this._speedCommand(this._model(this._r).running ? "0" : "1");
+    }
     if (this._levelIds().length && (action === "switch-level" || action === "power")) {
       this._setLevel(action === "power" ? (this._level() ? 0 : 1) : Number(value));
       return;
@@ -279,6 +369,10 @@ class ClimateAirVentilationCard extends CaCard {
   }
 
   _miniInfo(m) {
+    if (m.dual) {
+      const line = m.fault ? this._t("vmc_fault") : m.timer ? this._t("boost") + " · " + m.timer.minutes + " min" : ["humidity", "power"].map((k) => this._fmtSensor(this._r.ent[k])).filter(Boolean).join(" · ");
+      return caLine("mdi:fan", m.speedName) + (line ? caLine(m.fault ? "mdi:alert" : m.timer ? "mdi:timer-outline" : "mdi:water-percent", line) : "");
+    }
     // Levels made of switches keep the bar; a fan entity's speed is a slider.
     const lines = m.running ? [m.levels ? caBar(m.pct, this._levelText(m), "mdi:fan") : this._miniSpeed(this._r.id, m.pct, this._levelText(m))] : [];
     if (m.running && m.eff != null) lines.push(caLine("mdi:swap-horizontal", `${this._t("heat_recovered")} ${caFmtNum(this._intlLang(), m.eff, 0)} %`));
@@ -292,6 +386,16 @@ class ClimateAirVentilationCard extends CaCard {
 
   // The preset even when it is off, as on the full card; the boost while it runs.
   _miniButtons(m) {
+    if (m.dual) {
+      if (this._config.speed_script ? !this._timedControl() : this._levelIds().length) return [];
+      const button = (n, text, icon, active) => {
+        const html = this._cycleButton("vmc", text, icon, String(n));
+        return active ? html : html.replace("round on", "round");
+      };
+      const buttons = [1, 2].map((n) => button(n, this._speedName(n), "mdi:fan-speed-" + n, n === m.level));
+      if (this._timedControl()) buttons.push(button(m.timer ? 1 : 30, m.timer ? this._t("vmc_done") : this._t("boost") + " 30 min", m.timer ? "mdi:timer-off-outline" : "mdi:timer-outline", !!m.timer));
+      return buttons;
+    }
     const mode = this._levelIds().length ? "" : this._miniModeButton(this._r.id);
     const id = this._r.ent.boost;
     if (!m.running || !id || !this._st(id)) return mode ? [mode] : [];

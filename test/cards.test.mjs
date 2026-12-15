@@ -2138,3 +2138,18 @@ test("mini cards: the mode changes from the folded card while the device is off 
   const ro = html(mount(lib, "climate-air-fan-mini-card", { entity: "fan.bedroom_fan_fan", show_controls: false }, makeHass("en", { "fan.bedroom_fan_fan": { state: "off" } })));
   assert.doesNotMatch(ro, /preset-cycle/);
 });
+
+test("#220: timed dual speed uses a server script and never directly switches relays", () => {
+  const h = makeHass();
+  const config = { two_speed: true, levels: ["switch.s1", "switch.s2"], levels_mode: "exclusive", speed_script: "script.vmc", boost_timer: "timer.vmc" };
+  for (const id of [...config.levels, config.speed_script, config.boost_timer]) h.states[id] = { entity_id: id, state: id === "switch.s1" ? "on" : "off", attributes: {} };
+  const el = mount(lib, "climate-air-ventilation-card", config, h);
+  assert.match(html(el), /data-action="vmc" data-value="60"/);
+  assert.doesNotMatch(html(el), /data-action="power"/);
+  el._action("vmc", "15");
+  el._action("vmc", "5");
+  assert.deepEqual(JSON.parse(JSON.stringify(h.calls)), [["script","turn_on",{entity_id:"script.vmc",variables:{speed:2,minutes:15}}]]);
+  delete h.states["timer.vmc"];
+  const mini = mount(lib, "climate-air-ventilation-mini-card", config, h);
+  assert.doesNotMatch(html(mini), /data-action="vmc"/);
+});
