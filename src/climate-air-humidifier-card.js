@@ -313,6 +313,7 @@ class ClimateAirHumidifierCard extends CaCard {
 
   _roles() {
     return [
+      "on_timer", "off_timer", "timer_remaining", "high_humidity", "defrosting", "device_fault",
       "humidity", "temperature", "water_level", "tank_empty", "bucket_full", "filter", "filter_alert", "filter_reset", "fan_speed",
       "speed_fan", "maintenance", "lamp", "spray", "child_lock", "buzzer", "room_size", "perfume", "battery", "charging", "wifi", "cartridge",
     ];
@@ -343,6 +344,12 @@ class ClimateAirHumidifierCard extends CaCard {
       const alertIcon = diffuser ? "mdi:bottle-tonic-outline" : hs.dehum ? "mdi:bucket" : "mdi:water-off";
       const alertEnt = (diffuser ? ent.cartridge : ent[hs.dehum ? "bucket_full" : "tank_empty"]) || ent.water_level;
       chips.push(this._chip(alertIcon, this._t(hs.alertKey), "alert", "", alertEnt));
+    }
+    if (c.show_alerts) {
+      for (const [key, icon] of [["high_humidity", "water-alert"], ["defrosting", "snowflake-melt"], ["device_fault", "alert-circle"]]) {
+        const id = ent[key];
+        if (this._val(id) === "on") chips.push(this._chip(`mdi:${icon}`, this._label(id), key === "defrosting" ? "" : "alert", "", id));
+      }
     }
     const filterChip = this._filterChip(filterState);
     if (filterChip) chips.push(filterChip);
@@ -434,6 +441,10 @@ class ClimateAirHumidifierCard extends CaCard {
       this._toggle(r.ent.child_lock, this._t("child_lock"), this._isOn(r.ent.child_lock) ? "mdi:lock" : "mdi:lock-open-variant-outline"),
       this._toggle(r.ent.buzzer, this._t("buzzer"), this._val(r.ent.buzzer) === "on" ? "mdi:volume-high" : "mdi:volume-off"),
     ]);
+    const timers = [r.ent.on_timer, r.ent.off_timer].filter(Boolean).map((id) => this._selectEntity(id, this._label(id))).join("");
+    const remaining = r.ent.timer_remaining;
+    const countdown = remaining && this._avail(remaining) && this._num(remaining) !== 0
+      ? this._chip("mdi:timer-outline", this._fmtSensor(remaining), "", this._label(remaining), remaining) : "";
     const reset = this._toggles([this._filterResetButton(m.filterState, r.ent.filter_reset)]);
     // The mist intensity as a slider (a 1–5 number would otherwise become a dropdown); a diffuser shows it as « Intensity » (the Rituals « Perfume amount », 1 to 3).
     const sp = this._st(r.ent.spray);
@@ -441,7 +452,7 @@ class ClimateAirHumidifierCard extends CaCard {
       sp && !caUnavailable(sp) && this._num(r.ent.spray) != null
         ? this._rangeHtml("number", r.ent.spray, m.diffuser ? "mdi:scent" : "mdi:spray", this._t(m.diffuser ? "intensity" : "spray"), Number(sp.attributes.min ?? 1), Number(sp.attributes.max ?? 5), Number(sp.attributes.step ?? 1), this._num(r.ent.spray))
         : "";
-    return this._section("", modes + target + spray) + (m.running ? this._speedSegments(r.ent.fan_speed) || this._fanSegments(r.ent.speed_fan) : "") + roomSize + light + this._options(toggles + this._switchToggles(r) + reset);
+    return this._section("", modes + target + spray) + (m.running ? this._speedSegments(r.ent.fan_speed) || this._fanSegments(r.ent.speed_fan) : "") + roomSize + light + this._options(timers + countdown + toggles + this._switchToggles(r) + reset);
   }
 
   // The speeds of a fan entity of the device (Tuya Local's Venta AH510: 3 speeds, its humidifier modes being Normal /

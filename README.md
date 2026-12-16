@@ -192,6 +192,8 @@ The source side changes with `source` (and its `ground_type` / `water_type` vari
 
 ### Humidifier
 
+Power timers appear in Options. The remaining timer and active humidity, defrost and fault indicators use the device labels. Map missing roles under `entities` with `on_timer`, `off_timer`, `timer_remaining`, `high_humidity`, `defrosting` and `device_fault` (#150).
+
 `custom:climate-air-humidifier-card` — A humidifier, a dehumidifier or an essential oil diffuser (a `humidifier` entity, or the `switch` of a Rituals Perfume Genie) and the sensors of its device.
 
 - Found by itself: every `humidifier` entity; its `device_class` (`dehumidifier`) and its model or name pick the illustration
@@ -574,6 +576,8 @@ entities:                            # monitoring roles (YAML only)
 | `zone_temps` | ❌ | — | YAML only: `{ setpoint number: temperature sensor }`, pairs a room's setpoint with its sensor by hand |
 
 ### Humidifier
+
+Power timers appear in Options. The remaining timer and active humidity, defrost and fault indicators use the device labels. Map missing roles under `entities` with `on_timer`, `off_timer`, `timer_remaining`, `high_humidity`, `defrosting` and `device_fault` (#150).
 
 ```yaml
 type: custom:climate-air-humidifier-card

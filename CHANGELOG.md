@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.30.0 - 2026-12-17
+
+### Features
+- Humidifier options include power timers and remaining time. High humidity, defrost and device faults appear when active (#150).
+
 ## 2.29.0 - 2026-12-15
 
 ### Features

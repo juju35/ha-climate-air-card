@@ -410,6 +410,12 @@ test("humidifier: speeds from a fan of its device, maintenance countdown, no hum
     h.states[id] = { entity_id: id, state, attributes };
     h.entities[id] = { entity_id: id, device_id: dev, platform: "tuya_local" };
   };
+  add("select.spa_on_timer", "Off", { options: ["Off", "1h"] });
+  add("select.spa_off_timer", "1h", { options: ["Off", "1h"] });
+  add("sensor.spa_remaining_timer_duration", "45", { unit_of_measurement: "min" });
+  add("binary_sensor.spa_defrosting", "on", { friendly_name: "Defrosting" });
+  add("binary_sensor.spa_high_humidity_warning", "on", { friendly_name: "WET" });
+  add("binary_sensor.spa_device_fault", "off", { friendly_name: "Device fault" });
   add("fan.venta_lufter", "on", { percentage: 66, percentage_step: 100 / 3, preset_modes: [], supported_features: 49 });
   add("sensor.venta_wartung_in", "14", { unit_of_measurement: "d", device_class: "duration" });
   add("sensor.venta_humidity", "38", { unit_of_measurement: "%", device_class: "humidity" });
@@ -417,6 +423,12 @@ test("humidifier: speeds from a fan of its device, maintenance countdown, no hum
   assert.equal(lib.caRoleOf(h, "humidifier.bedroom_humidifier", "maintenance"), "sensor.venta_wartung_in");
   const el = mount(lib, "climate-air-humidifier-card", { entity: "humidifier.bedroom_humidifier", entities: { humidity: "sensor.venta_humidity" } }, h);
   let out = html(el);
+  assert.match(out, /data-select="select.spa_on_timer"/);
+  assert.match(out, /data-select="select.spa_off_timer"/);
+  assert.match(out, /45.*min/);
+  assert.match(out, /Defrosting/);
+  assert.match(out, /WET/);
+  assert.doesNotMatch(out, /Device fault/);
   // Three speeds, the second one lit (66 %); a tap sets the fan's percentage.
   assert.match(out, /class="seg" data-action="hfan" data-value="1"/);
   assert.match(out, /class="seg on" data-action="hfan" data-value="2"/);
