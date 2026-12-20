@@ -709,7 +709,22 @@ export class CaCard extends CaElement {
     const ok = opts.action ? true : this._avail(id);
     const on = opts.on ?? this._isOn(id);
     const data = opts.action ? `data-action="${opts.action}"` : `data-toggle="${caEsc(id)}"`;
-    return `<button class="toggle${on ? " on" : ""}" ${data}${ok ? "" : " disabled"} aria-pressed="${on}"><ha-icon icon="${icon}"></ha-icon>${caEsc(label)}</button>`;
+    // `cls: "seg"`: drawn as a mode button (as tall, same outline), not as a small chip.
+    const cls = opts.cls ? ` ${opts.cls}` : "";
+    const text = opts.cls ? `<span>${caEsc(label)}</span>` : caEsc(label);
+    return `<button class="toggle${cls}${on ? " on" : ""}" ${data}${ok ? "" : " disabled"} aria-pressed="${on}" title="${caEsc(label)}"><ha-icon icon="${icon}"></ha-icon>${text}</button>`;
+  }
+
+  // A timer (a select of durations) as a button the size of a mode button: its label, and once set the time left (or
+  // the duration picked); a tap opens its options (the native list, laid over the button).
+  _timerButton(id, label, left = "") {
+    const st = this._st(id);
+    if (!st || caUnavailable(st)) return "";
+    const on = !caTimerUnset(st.state);
+    const value = on ? left || this._fmtState(id, st.state) : "";
+    const text = value ? `${label} · ${value}` : label;
+    const opts = (st.attributes.options || []).map((o) => `<option value="${caEsc(o)}"${o === st.state ? " selected" : ""}>${caEsc(this._fmtState(id, o))}</option>`).join("");
+    return `<label class="seg tbtn${on ? " on" : ""}" title="${caEsc(text)}"><ha-icon icon="${on ? "mdi:timer-sand" : "mdi:timer-outline"}"></ha-icon><span>${caEsc(text)}</span><select data-select="${caEsc(id)}" aria-label="${caEsc(label)}">${opts}</select></label>`;
   }
 
   // A switch on, or a lock locked (a child lock exposed as a `lock`).

@@ -189,6 +189,7 @@ export default {
     ed_show_title: "Titel",
     ed_show_subtitle: "Untertitel",
     ed_show_sensors: "Messwerte",
+    ed_timers_by_state: "Nur der passende Timer (Aus-Timer im Betrieb, Ein-Timer wenn aus)",
     ed_show_alerts: "Warnungen",
     ed_show_filter: "Filter",
     ed_speed_control: "Geschwindigkeitsregelung",

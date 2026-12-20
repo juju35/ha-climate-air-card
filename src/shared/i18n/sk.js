@@ -189,6 +189,7 @@ export default {
     ed_show_title: "Názov",
     ed_show_subtitle: "Podnázov",
     ed_show_sensors: "Merania",
+    ed_timers_by_state: "Len vhodný časovač (vypnutia počas chodu, zapnutia keď je vypnutý)",
     ed_show_alerts: "Upozornenia",
     ed_show_filter: "Filter",
     ed_speed_control: "Ovládanie rýchlosti",

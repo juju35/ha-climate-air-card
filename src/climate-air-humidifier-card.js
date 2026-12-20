@@ -436,15 +436,25 @@ class ClimateAirHumidifierCard extends CaCard {
         ? this._rangeHtml("hum", r.id, "mdi:water-percent", this._t("target_humidity"), Number(a.min_humidity ?? 30), Number(a.max_humidity ?? 80), 1, Number(a.humidity))
         : "";
     const light = this._lightSection(r.ent.lamp);
+    // The timers and the child lock: buttons of one size, as tall as the mode buttons. A timer opens its options; set,
+    // it shows the time left. By default only the timer that applies: the off timer while running, the on timer
+    // while off (`timers_by_state: false`: both).
+    const remaining = r.ent.timer_remaining;
+    const left = remaining && this._avail(remaining) && this._num(remaining) !== 0 ? this._fmtSensor(remaining) : "";
+    const byState = this._config.timers_by_state !== false;
+    const timerIds = [!byState || !m.running ? r.ent.on_timer : null, !byState || m.running ? r.ent.off_timer : null].filter(Boolean);
+    const set = timerIds.filter((id) => !caTimerUnset(this._val(id)));
+    const timers = timerIds.map((id) => this._timerButton(id, this._label(id), set.length === 1 && set[0] === id ? left : "")).join("");
+    // The time left, as a chip, only when no timer button carries it.
+    const countdown = left && set.length !== 1 ? this._chip("mdi:timer-outline", left, "", this._label(remaining), remaining) : "";
+    const buttons = [
+      timers,
+      this._toggle(r.ent.child_lock, this._t("child_lock"), this._isOn(r.ent.child_lock) ? "mdi:lock" : "mdi:lock-open-variant-outline", { cls: "seg" }),
+    ].join("");
     const toggles = this._toggles([
       light ? "" : this._toggle(r.ent.lamp, this._t("light"), "mdi:lightbulb-outline"),
-      this._toggle(r.ent.child_lock, this._t("child_lock"), this._isOn(r.ent.child_lock) ? "mdi:lock" : "mdi:lock-open-variant-outline"),
       this._toggle(r.ent.buzzer, this._t("buzzer"), this._val(r.ent.buzzer) === "on" ? "mdi:volume-high" : "mdi:volume-off"),
     ]);
-    const timers = [r.ent.on_timer, r.ent.off_timer].filter(Boolean).map((id) => this._selectEntity(id, this._label(id))).join("");
-    const remaining = r.ent.timer_remaining;
-    const countdown = remaining && this._avail(remaining) && this._num(remaining) !== 0
-      ? this._chip("mdi:timer-outline", this._fmtSensor(remaining), "", this._label(remaining), remaining) : "";
     const reset = this._toggles([this._filterResetButton(m.filterState, r.ent.filter_reset)]);
     // The mist intensity as a slider (a 1–5 number would otherwise become a dropdown); a diffuser shows it as « Intensity » (the Rituals « Perfume amount », 1 to 3).
     const sp = this._st(r.ent.spray);
@@ -452,7 +462,7 @@ class ClimateAirHumidifierCard extends CaCard {
       sp && !caUnavailable(sp) && this._num(r.ent.spray) != null
         ? this._rangeHtml("number", r.ent.spray, m.diffuser ? "mdi:scent" : "mdi:spray", this._t(m.diffuser ? "intensity" : "spray"), Number(sp.attributes.min ?? 1), Number(sp.attributes.max ?? 5), Number(sp.attributes.step ?? 1), this._num(r.ent.spray))
         : "";
-    return this._section("", modes + target + spray) + (m.running ? this._speedSegments(r.ent.fan_speed) || this._fanSegments(r.ent.speed_fan) : "") + roomSize + light + this._options(timers + countdown + toggles + this._switchToggles(r) + reset);
+    return this._section("", modes + target + spray) + (m.running ? this._speedSegments(r.ent.fan_speed) || this._fanSegments(r.ent.speed_fan) : "") + roomSize + light + this._options((buttons ? `<div class="obtns">${buttons}</div>` : "") + countdown + toggles + this._switchToggles(r) + reset);
   }
 
   // The speeds of a fan entity of the device (Tuya Local's Venta AH510: 3 speeds, its humidifier modes being Normal /

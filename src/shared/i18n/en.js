@@ -189,6 +189,7 @@ export default {
     ed_show_title: "Title",
     ed_show_subtitle: "Subtitle",
     ed_show_sensors: "Measurements",
+    ed_timers_by_state: "Only the timer that applies (off timer while running, on timer while off)",
     ed_show_alerts: "Alerts",
     ed_show_filter: "Filter",
     ed_speed_control: "Speed control",

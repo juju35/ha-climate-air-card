@@ -192,7 +192,7 @@ The source side changes with `source` (and its `ground_type` / `water_type` vari
 
 ### Humidifier
 
-Power timers appear in Options. The remaining timer and active humidity, defrost and fault indicators use the device labels. Map missing roles under `entities` with `on_timer`, `off_timer`, `timer_remaining`, `high_humidity`, `defrosting` and `device_fault` (#150).
+Power timers appear in Options as buttons the size of the mode buttons, next to the child lock: a tap opens the timer's durations, and once set the button shows the time left. Only the timer that applies is shown — the off timer while the device runs, the on timer while it is off (`timers_by_state: false` shows both). The active humidity, defrost and fault indicators use the device labels. Map missing roles under `entities` with `on_timer`, `off_timer`, `timer_remaining`, `high_humidity`, `defrosting` and `device_fault` (#150).
 
 `custom:climate-air-humidifier-card` — A humidifier, a dehumidifier or an essential oil diffuser (a `humidifier` entity, or the `switch` of a Rituals Perfume Genie) and the sensors of its device.
 
@@ -345,6 +345,7 @@ The purifier, fan and air conditioner cards, and their mini cards, share these o
 | `brand` | ❌ | Auto | YAML only: the logo on the header icon, guessed from the device's manufacturer, else its integration; a logo name (`xiaomi_home`, `xiaomi_miio`, `dyson_local`, `daikin_onecta`, `midea_ac_lan`, `homekit`, `vocolinc`, `rituals`, `matter`, `melcloud`, `vicare`, `myuplink`, `panasonic`, `cozytouch`, `hitachi_yutaki`, `esphome`, `bond`, `baf`, `modern_forms`) picks one, `none` removes it |
 | `show_controls` | ❌ | `true` | Show the controls (presets, speed, modes, options) and the power button; `false` makes the card read-only (no power button on the full card nor the mini card, whose chips still open their more-info) |
 | `show_sensors` | ❌ | `true` | Show the measurement chips (temperature, humidity, PM10, outdoor temperature, power) |
+| `timers_by_state` | ❌ | `true` | Humidifier / dehumidifier: show only the timer that applies — the off timer while running, the on timer while off (`false`: both) |
 | `speed_control` | ❌ | `slider` | Purifier and fan cards only: the speed as a `slider`, or `buttons` — one per speed for a fan with 2 to 10 speeds (from its `percentage_step`), else 25 / 50 / 75 / 100 %, the speed it runs at lit (as Home Assistant 2026.12's fan speed feature) |
 | `show_alerts` | ❌ | `true` | Purifier and air conditioner cards only: show the filter alerts (the fan cards have none) |
 | `show_filter` | ❌ | `true` | Purifier and air conditioner cards only: the filter line (its life as a bar, or *Filter OK* from a dirty-filter sensor); the alert still shows when `false` |
@@ -577,7 +578,7 @@ entities:                            # monitoring roles (YAML only)
 
 ### Humidifier
 
-Power timers appear in Options. The remaining timer and active humidity, defrost and fault indicators use the device labels. Map missing roles under `entities` with `on_timer`, `off_timer`, `timer_remaining`, `high_humidity`, `defrosting` and `device_fault` (#150).
+Power timers appear in Options as buttons the size of the mode buttons, next to the child lock: a tap opens the timer's durations, and once set the button shows the time left. Only the timer that applies is shown — the off timer while the device runs, the on timer while it is off (`timers_by_state: false` shows both). The active humidity, defrost and fault indicators use the device labels. Map missing roles under `entities` with `on_timer`, `off_timer`, `timer_remaining`, `high_humidity`, `defrosting` and `device_fault` (#150).
 
 ```yaml
 type: custom:climate-air-humidifier-card
@@ -618,6 +619,30 @@ entities:
 Level *n* means the switches up to *n* on and the ones above off (`cumulative`: each stage runs on top of the one below), or only the *n*-th on (`exclusive`: one channel per speed). The card shows a button per level and the level in large (*1 / 2*) instead of a percentage; power off turns every switch off (the top one first), power on sets level 1. Switches go off before others come on, so two exclusive channels never run together. `entity` defaults to the first switch; `levels` and `levels_mode` are **YAML only**.
 
 Roles found on the device: `air_outdoor_temp`, `air_supply_temp`, `air_extract_temp`, `air_exhaust_temp`, `bypass` (a binary sensor, switch, select, sensor or number: open when on, *open* or above 0), `efficiency`, `airflow` (in m³/h), `co2`, `humidity`, `power`, `filter` (%), `filter_days`, `boost` (a switch or a button); the `entities` map is **YAML only**.
+
+#### Two-speed extract ventilation
+
+For exclusive relay channels, adapt both IDs in [the Home Assistant package](examples/vmc.yaml) and load it with Home Assistant packages. Keep a hardware interlock. The script waits for the other channel to report off before turning one on. The timer and return run in Home Assistant, including when the dashboard closes. The Mini timer starts 30 minutes. Use the full card for 15, 30 or 60 minutes.
+
+```yaml
+type: custom:climate-air-ventilation-card
+name: VMC
+illustration: extract
+two_speed: true
+levels: [switch.vmc_l1, switch.vmc_l2]
+levels_mode: exclusive
+speed_script: script.vmc_speed
+boost_timer: timer.vmc_boost
+boost_reason: sensor.vmc_reason
+speed_state: sensor.vmc_etat
+energy: sensor.vmc_energy
+motor_min_power: 4
+entities:
+  power: sensor.vmc_power
+  humidity: sensor.bathroom_humidity
+```
+
+The last five settings are optional. Set the power threshold in watts to suit the motor. The stop button is hidden unless `show_stop: true`. Without the script and timer, relay controls in this mode are read-only. For native fans without relays, use `entity` instead of `levels` and omit the example script and timer. Speeds are 50% and 100% or two named presets in `speed_options`. For a select, supply its two exact option names. A custom script accepting `speed` (0/1/2) and `minutes` (0/15/30/60) can provide timed operation on those devices.
 
 ### Coming from 1.x: thermostats
 
@@ -981,27 +1006,3 @@ Contributions for additional languages are welcome!
 If you find this project useful, you can support its development:
 
 <a href="https://buymeacoffee.com/julienstep9"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" height="50"></a>
-
-### Two-speed extract ventilation (#220)
-
-For exclusive relay channels, adapt both IDs in [the Home Assistant package](examples/vmc.yaml) and load it with Home Assistant packages. Keep a hardware interlock. The script waits for the other channel to report off before turning one on. The timer and return run in Home Assistant, including when the dashboard closes. The Mini timer starts 30 minutes. Use the full card for 15, 30 or 60 minutes.
-
-```yaml
-type: custom:climate-air-ventilation-card
-name: VMC
-illustration: extract
-two_speed: true
-levels: [switch.vmc_l1, switch.vmc_l2]
-levels_mode: exclusive
-speed_script: script.vmc_speed
-boost_timer: timer.vmc_boost
-boost_reason: sensor.vmc_reason
-speed_state: sensor.vmc_etat
-energy: sensor.vmc_energy
-motor_min_power: 4
-entities:
-  power: sensor.vmc_power
-  humidity: sensor.bathroom_humidity
-```
-
-The last five settings are optional. Set the power threshold in watts to suit the motor. The stop button is hidden unless `show_stop: true`. Without the script and timer, relay controls in this mode are read-only. For native fans without relays, use `entity` instead of `levels` and omit the example script and timer. Speeds are 50% and 100% or two named presets in `speed_options`. For a select, supply its two exact option names. A custom script accepting `speed` (0/1/2) and `minutes` (0/15/30/60) can provide timed operation on those devices.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.31.0 - 2026-12-20
+
+### Features
+- Humidifier / dehumidifier timers (#153): the timers and the child lock are buttons the size of the mode buttons; a timer button opens its durations and, once set, shows the time left. Only the timer that applies is shown — the off timer while running, the on timer while off — unless `timers_by_state: false` (also in the visual editor).
+
 ## 2.30.0 - 2026-12-17
 
 ### Features

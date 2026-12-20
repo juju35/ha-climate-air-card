@@ -189,6 +189,7 @@ export default {
     ed_show_title: "Заголовок",
     ed_show_subtitle: "Підзаголовок",
     ed_show_sensors: "Вимірювання",
+    ed_timers_by_state: "Лише потрібний таймер (вимкнення під час роботи, увімкнення коли вимкнено)",
     ed_show_alerts: "Сповіщення",
     ed_show_filter: "Фільтр",
     ed_speed_control: "Керування швидкістю",

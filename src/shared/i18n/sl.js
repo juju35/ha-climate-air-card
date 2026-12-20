@@ -189,6 +189,7 @@ export default {
     ed_show_title: "Naslov",
     ed_show_subtitle: "Podnaslov",
     ed_show_sensors: "Meritve",
+    ed_timers_by_state: "Samo ustrezni časovnik (izklopa med delovanjem, vklopa ko je izklopljen)",
     ed_show_alerts: "Opozorila",
     ed_show_filter: "Filter",
     ed_speed_control: "Upravljanje hitrosti",

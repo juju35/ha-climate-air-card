@@ -189,6 +189,7 @@ export default {
     ed_show_title: "Titre",
     ed_show_subtitle: "Sous-titre",
     ed_show_sensors: "Mesures",
+    ed_timers_by_state: "Seulement la minuterie utile (arrêt en marche, démarrage à l'arrêt)",
     ed_show_alerts: "Alertes",
     ed_show_filter: "Filtre",
     ed_speed_control: "Réglage de la vitesse",

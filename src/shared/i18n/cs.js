@@ -189,6 +189,7 @@ export default {
     ed_show_title: "Název",
     ed_show_subtitle: "Podnázev",
     ed_show_sensors: "Měření",
+    ed_timers_by_state: "Jen vhodný časovač (vypnutí za chodu, zapnutí když je vypnutý)",
     ed_show_alerts: "Upozornění",
     ed_show_filter: "Filtr",
     ed_speed_control: "Ovládání rychlosti",

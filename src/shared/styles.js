@@ -108,6 +108,13 @@ export const CA_STYLES = `${CA_ART_STYLES}
   input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--card-background-color, #fff); border: 2px solid var(--ca-color); }
   input[type=range]:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; border-radius: 4px; }
   .toggles { display: flex; flex-wrap: wrap; gap: 6px; }
+  /* The timers and the child lock: mode-sized buttons of one width, two or three to a row. */
+  .obtns { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 6px; }
+  .obtns .seg { min-height: 34px; padding: 5px 8px; border-radius: 9px; font-size: 12px; justify-content: center; cursor: pointer; }
+  .obtns .seg ha-icon { --mdc-icon-size: 16px; }
+  .tbtn { position: relative; }
+  .tbtn select { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; margin: 0; border: 0; opacity: 0; cursor: pointer; font-size: 16px; }
+  .tbtn:focus-within { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 1px; }
   .toggle { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 500; padding: 3px 8px 3px 5px; border-radius: 12px;
             background: transparent; border: 1px solid color-mix(in srgb, var(--primary-text-color, #212121) 18%, transparent); box-sizing: border-box; color: var(--primary-text-color); }
   .toggle ha-icon { --mdc-icon-size: 15px; }

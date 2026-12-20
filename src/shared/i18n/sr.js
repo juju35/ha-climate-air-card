@@ -189,6 +189,7 @@ export default {
     ed_show_title: "Наслов",
     ed_show_subtitle: "Поднаслов",
     ed_show_sensors: "Мерења",
+    ed_timers_by_state: "Само одговарајући тајмер (искључивања у раду, укључивања кад је искључен)",
     ed_show_alerts: "Упозорења",
     ed_show_filter: "Филтер",
     ed_speed_control: "Подешавање брзине",

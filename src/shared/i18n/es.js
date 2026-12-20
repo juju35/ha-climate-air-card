@@ -189,6 +189,7 @@ export default {
     ed_show_title: "Título",
     ed_show_subtitle: "Subtítulo",
     ed_show_sensors: "Mediciones",
+    ed_timers_by_state: "Solo el temporizador útil (apagado en marcha, encendido apagado)",
     ed_show_alerts: "Alertas",
     ed_show_filter: "Filtro",
     ed_speed_control: "Control de velocidad",

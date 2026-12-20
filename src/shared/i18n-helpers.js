@@ -28,6 +28,8 @@ export function caEsc(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }
 
+// A timer select left unset: its « off » option (Off, 0, 0 h, None, Cancel…), or no state.
+export const caTimerUnset = (v) => v == null || /^(?:off|none|no|cancel(?:led)?|disabled?|aus|désactivé|--?|0+(?:[.,]0+)?\s*(?:h|hr|hours?|min|m|s)?)?$/i.test(String(v).trim());
 export const caUnavailable = (st) => !st || st.state === "unavailable" || st.state === "unknown";
 export const caNum = (st) => (caUnavailable(st) ? null : Number.isFinite(Number(st.state)) ? Number(st.state) : null);
 

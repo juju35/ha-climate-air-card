@@ -41,6 +41,7 @@ export class CaCardEditor extends HTMLElement {
       // Heat pump: the defaults caCleanConfig drops, so the YAML only carries a source once it differs from air.
       ...(this.constructor.kind === "heatpump" ? { source: "air", ground_type: "collector", water_type: "well" } : {}),
       ...(CA_ROOM_SENSOR_KINDS.includes(this.constructor.kind) ? { show_device_temperature: true } : {}),
+      ...(this.constructor.kind === "humidifier" ? { timers_by_state: true } : {}),
       ...(this.constructor.mini ? { zoom: true } : {}),
     };
   }
@@ -87,6 +88,7 @@ export class CaCardEditor extends HTMLElement {
           { name: "show_controls", selector: { boolean: {} } },
           { name: "show_sensors", selector: { boolean: {} } },
           ...(CA_NO_FILTER.includes(kind) ? [] : [{ name: "show_alerts", selector: { boolean: {} } }, { name: "show_filter", selector: { boolean: {} } }]),
+          ...(kind === "humidifier" ? [{ name: "timers_by_state", selector: { boolean: {} } }] : []),
           ...(this.constructor.mini ? [{ name: "zoom", selector: { boolean: {} } }] : []),
         ],
       },

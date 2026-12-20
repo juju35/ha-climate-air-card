@@ -189,6 +189,7 @@ export default {
     ed_show_title: "Titlu",
     ed_show_subtitle: "Subtitlu",
     ed_show_sensors: "Măsurători",
+    ed_timers_by_state: "Doar temporizatorul util (oprire în funcțiune, pornire când e oprit)",
     ed_show_alerts: "Alerte",
     ed_show_filter: "Filtru",
     ed_speed_control: "Controlul vitezei",

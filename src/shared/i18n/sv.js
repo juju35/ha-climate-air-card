@@ -189,6 +189,7 @@ export default {
     ed_show_title: "Rubrik",
     ed_show_subtitle: "Underrubrik",
     ed_show_sensors: "Mätvärden",
+    ed_timers_by_state: "Bara den aktuella timern (av-timer i drift, på-timer när avstängd)",
     ed_show_alerts: "Varningar",
     ed_show_filter: "Filter",
     ed_speed_control: "Hastighetsreglering",
