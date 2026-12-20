@@ -620,6 +620,30 @@ Level *n* means the switches up to *n* on and the ones above off (`cumulative`: 
 
 Roles found on the device: `air_outdoor_temp`, `air_supply_temp`, `air_extract_temp`, `air_exhaust_temp`, `bypass` (a binary sensor, switch, select, sensor or number: open when on, *open* or above 0), `efficiency`, `airflow` (in m³/h), `co2`, `humidity`, `power`, `filter` (%), `filter_days`, `boost` (a switch or a button); the `entities` map is **YAML only**.
 
+#### Two-speed extract ventilation
+
+For exclusive relay channels, adapt both IDs in [the Home Assistant package](examples/vmc.yaml) and load it with Home Assistant packages. Keep a hardware interlock. The script waits for the other channel to report off before turning one on. The timer and return run in Home Assistant, including when the dashboard closes. The Mini timer starts 30 minutes. Use the full card for 15, 30 or 60 minutes.
+
+```yaml
+type: custom:climate-air-ventilation-card
+name: VMC
+illustration: extract
+two_speed: true
+levels: [switch.vmc_l1, switch.vmc_l2]
+levels_mode: exclusive
+speed_script: script.vmc_speed
+boost_timer: timer.vmc_boost
+boost_reason: sensor.vmc_reason
+speed_state: sensor.vmc_etat
+energy: sensor.vmc_energy
+motor_min_power: 4
+entities:
+  power: sensor.vmc_power
+  humidity: sensor.bathroom_humidity
+```
+
+The last five settings are optional. Set the power threshold in watts to suit the motor. The stop button is hidden unless `show_stop: true`. Without the script and timer, relay controls in this mode are read-only. For native fans without relays, use `entity` instead of `levels` and omit the example script and timer. Speeds are 50% and 100% or two named presets in `speed_options`. For a select, supply its two exact option names. A custom script accepting `speed` (0/1/2) and `minutes` (0/15/30/60) can provide timed operation on those devices.
+
 ### Coming from 1.x: thermostats
 
 The thermostat card moved to [ha-heating-card](https://github.com/juju35/ha-heating-card), where it lives on; 2.0.0 removes it from this repository, and the Overview no longer shows thermostats. Install ha-heating-card, then replace the card types (every option keeps its name and meaning: `entity`, `name`, `icon`, `illustration`, `entities`, `show_title`, `show_subtitle`, `show_controls`, `show_sensors`, `show_alerts`, `zoom`, `language`):
@@ -982,27 +1006,3 @@ Contributions for additional languages are welcome!
 If you find this project useful, you can support its development:
 
 <a href="https://buymeacoffee.com/julienstep9"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" height="50"></a>
-
-### Two-speed extract ventilation (#220)
-
-For exclusive relay channels, adapt both IDs in [the Home Assistant package](examples/vmc.yaml) and load it with Home Assistant packages. Keep a hardware interlock. The script waits for the other channel to report off before turning one on. The timer and return run in Home Assistant, including when the dashboard closes. The Mini timer starts 30 minutes. Use the full card for 15, 30 or 60 minutes.
-
-```yaml
-type: custom:climate-air-ventilation-card
-name: VMC
-illustration: extract
-two_speed: true
-levels: [switch.vmc_l1, switch.vmc_l2]
-levels_mode: exclusive
-speed_script: script.vmc_speed
-boost_timer: timer.vmc_boost
-boost_reason: sensor.vmc_reason
-speed_state: sensor.vmc_etat
-energy: sensor.vmc_energy
-motor_min_power: 4
-entities:
-  power: sensor.vmc_power
-  humidity: sensor.bathroom_humidity
-```
-
-The last five settings are optional. Set the power threshold in watts to suit the motor. The stop button is hidden unless `show_stop: true`. Without the script and timer, relay controls in this mode are read-only. For native fans without relays, use `entity` instead of `levels` and omit the example script and timer. Speeds are 50% and 100% or two named presets in `speed_options`. For a select, supply its two exact option names. A custom script accepting `speed` (0/1/2) and `minutes` (0/15/30/60) can provide timed operation on those devices.
