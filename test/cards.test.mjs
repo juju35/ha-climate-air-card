@@ -423,9 +423,14 @@ test("humidifier: speeds from a fan of its device, maintenance countdown, no hum
   assert.equal(lib.caRoleOf(h, "humidifier.bedroom_humidifier", "maintenance"), "sensor.venta_wartung_in");
   const el = mount(lib, "climate-air-humidifier-card", { entity: "humidifier.bedroom_humidifier", entities: { humidity: "sensor.venta_humidity" } }, h);
   let out = html(el);
-  assert.match(out, /data-select="select.spa_on_timer"/);
-  assert.match(out, /data-select="select.spa_off_timer"/);
-  assert.match(out, /45.*min/);
+  // Running: the off timer alone (#153), a button the size of a mode button, with the time left on it.
+  assert.doesNotMatch(out, /data-select="select.spa_on_timer"/);
+  assert.match(out, /<label class="seg tbtn on" title="[^"]*· 45[^"]*min"><ha-icon icon="mdi:timer-sand">.*data-select="select.spa_off_timer"/);
+  assert.match(out, /<div class="obtns">/);
+  // Both timers on demand; the time left then on the timer that is set.
+  const both = html(mount(lib, "climate-air-humidifier-card", { entity: "humidifier.bedroom_humidifier", timers_by_state: false }, h));
+  assert.match(both, /<label class="seg tbtn" title="[^"]*"><ha-icon icon="mdi:timer-outline"><\/ha-icon><span>[^<·]*<\/span><select data-select="select.spa_on_timer"/);
+  assert.match(both, /data-select="select.spa_off_timer"/);
   assert.match(out, /Defrosting/);
   assert.match(out, /WET/);
   assert.doesNotMatch(out, /Device fault/);
@@ -2164,4 +2169,19 @@ test("#220: timed dual speed uses a server script and never directly switches re
   delete h.states["timer.vmc"];
   const mini = mount(lib, "climate-air-ventilation-mini-card", config, h);
   assert.doesNotMatch(html(mini), /data-action="vmc"/);
+});
+
+test("humidifier timers by state: the on timer while off (#153)", () => {
+  const h = makeHass("en");
+  h.states["humidifier.bedroom_humidifier"].state = "off";
+  const dev = h.entities["humidifier.bedroom_humidifier"].device_id;
+  for (const [id, state] of [["select.spa_on_timer", "2h"], ["select.spa_off_timer", "Off"]]) {
+    h.states[id] = { entity_id: id, state, attributes: { options: ["Off", "1h", "2h"] } };
+    h.entities[id] = { entity_id: id, device_id: dev, platform: "tuya_local" };
+  }
+  const out = html(mount(lib, "climate-air-humidifier-card", { entity: "humidifier.bedroom_humidifier" }, h));
+  assert.match(out, /data-select="select.spa_on_timer"/);
+  assert.doesNotMatch(out, /data-select="select.spa_off_timer"/);
+  assert.match(out, /class="seg tbtn on"/, "set: lit, its duration on the button");
+  assert.ok(lib.caTimerUnset("Off") && lib.caTimerUnset("0") && lib.caTimerUnset("0 h") && !lib.caTimerUnset("2h"));
 });

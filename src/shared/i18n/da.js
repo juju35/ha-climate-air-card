@@ -189,6 +189,7 @@ export default {
     ed_show_title: "Titel",
     ed_show_subtitle: "Undertitel",
     ed_show_sensors: "Målinger",
+    ed_timers_by_state: "Kun den relevante timer (sluk-timer under drift, tænd-timer når slukket)",
     ed_show_alerts: "Advarsler",
     ed_show_filter: "Filter",
     ed_speed_control: "Hastighedsstyring",

@@ -192,7 +192,7 @@ The source side changes with `source` (and its `ground_type` / `water_type` vari
 
 ### Humidifier
 
-Power timers appear in Options. The remaining timer and active humidity, defrost and fault indicators use the device labels. Map missing roles under `entities` with `on_timer`, `off_timer`, `timer_remaining`, `high_humidity`, `defrosting` and `device_fault` (#150).
+Power timers appear in Options as buttons the size of the mode buttons, next to the child lock: a tap opens the timer's durations, and once set the button shows the time left. Only the timer that applies is shown — the off timer while the device runs, the on timer while it is off (`timers_by_state: false` shows both). The active humidity, defrost and fault indicators use the device labels. Map missing roles under `entities` with `on_timer`, `off_timer`, `timer_remaining`, `high_humidity`, `defrosting` and `device_fault` (#150).
 
 `custom:climate-air-humidifier-card` — A humidifier, a dehumidifier or an essential oil diffuser (a `humidifier` entity, or the `switch` of a Rituals Perfume Genie) and the sensors of its device.
 
@@ -345,6 +345,7 @@ The purifier, fan and air conditioner cards, and their mini cards, share these o
 | `brand` | ❌ | Auto | YAML only: the logo on the header icon, guessed from the device's manufacturer, else its integration; a logo name (`xiaomi_home`, `xiaomi_miio`, `dyson_local`, `daikin_onecta`, `midea_ac_lan`, `homekit`, `vocolinc`, `rituals`, `matter`, `melcloud`, `vicare`, `myuplink`, `panasonic`, `cozytouch`, `hitachi_yutaki`, `esphome`, `bond`, `baf`, `modern_forms`) picks one, `none` removes it |
 | `show_controls` | ❌ | `true` | Show the controls (presets, speed, modes, options) and the power button; `false` makes the card read-only (no power button on the full card nor the mini card, whose chips still open their more-info) |
 | `show_sensors` | ❌ | `true` | Show the measurement chips (temperature, humidity, PM10, outdoor temperature, power) |
+| `timers_by_state` | ❌ | `true` | Humidifier / dehumidifier: show only the timer that applies — the off timer while running, the on timer while off (`false`: both) |
 | `speed_control` | ❌ | `slider` | Purifier and fan cards only: the speed as a `slider`, or `buttons` — one per speed for a fan with 2 to 10 speeds (from its `percentage_step`), else 25 / 50 / 75 / 100 %, the speed it runs at lit (as Home Assistant 2026.12's fan speed feature) |
 | `show_alerts` | ❌ | `true` | Purifier and air conditioner cards only: show the filter alerts (the fan cards have none) |
 | `show_filter` | ❌ | `true` | Purifier and air conditioner cards only: the filter line (its life as a bar, or *Filter OK* from a dirty-filter sensor); the alert still shows when `false` |
@@ -577,7 +578,7 @@ entities:                            # monitoring roles (YAML only)
 
 ### Humidifier
 
-Power timers appear in Options. The remaining timer and active humidity, defrost and fault indicators use the device labels. Map missing roles under `entities` with `on_timer`, `off_timer`, `timer_remaining`, `high_humidity`, `defrosting` and `device_fault` (#150).
+Power timers appear in Options as buttons the size of the mode buttons, next to the child lock: a tap opens the timer's durations, and once set the button shows the time left. Only the timer that applies is shown — the off timer while the device runs, the on timer while it is off (`timers_by_state: false` shows both). The active humidity, defrost and fault indicators use the device labels. Map missing roles under `entities` with `on_timer`, `off_timer`, `timer_remaining`, `high_humidity`, `defrosting` and `device_fault` (#150).
 
 ```yaml
 type: custom:climate-air-humidifier-card

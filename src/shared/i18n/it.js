@@ -189,6 +189,7 @@ export default {
     ed_show_title: "Titolo",
     ed_show_subtitle: "Sottotitolo",
     ed_show_sensors: "Misure",
+    ed_timers_by_state: "Solo il timer utile (spegnimento in funzione, accensione da spento)",
     ed_show_alerts: "Avvisi",
     ed_show_filter: "Filtro",
     ed_speed_control: "Controllo velocità",

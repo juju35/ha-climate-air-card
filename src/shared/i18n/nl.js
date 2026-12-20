@@ -189,6 +189,7 @@ export default {
     ed_show_title: "Titel",
     ed_show_subtitle: "Ondertitel",
     ed_show_sensors: "Metingen",
+    ed_timers_by_state: "Alleen de bruikbare timer (uit-timer tijdens werking, aan-timer als uit)",
     ed_show_alerts: "Waarschuwingen",
     ed_show_filter: "Filter",
     ed_speed_control: "Snelheidsregeling",

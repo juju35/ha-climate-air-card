@@ -189,6 +189,7 @@ export default {
     ed_show_title: "Cím",
     ed_show_subtitle: "Alcím",
     ed_show_sensors: "Mérések",
+    ed_timers_by_state: "Csak a megfelelő időzítő (kikapcsolási működés közben, bekapcsolási kikapcsolt állapotban)",
     ed_show_alerts: "Figyelmeztetések",
     ed_show_filter: "Szűrő",
     ed_speed_control: "Sebességszabályozás",

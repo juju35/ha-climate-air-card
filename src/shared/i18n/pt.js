@@ -189,6 +189,7 @@ export default {
     ed_show_title: "Título",
     ed_show_subtitle: "Subtítulo",
     ed_show_sensors: "Medições",
+    ed_timers_by_state: "Só o temporizador útil (desligar em funcionamento, ligar desligado)",
     ed_show_alerts: "Alertas",
     ed_show_filter: "Filtro",
     ed_speed_control: "Controlo da velocidade",

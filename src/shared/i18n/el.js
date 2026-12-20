@@ -189,6 +189,7 @@ export default {
     ed_show_title: "Τίτλος",
     ed_show_subtitle: "Υπότιτλος",
     ed_show_sensors: "Μετρήσεις",
+    ed_timers_by_state: "Μόνο ο κατάλληλος χρονοδιακόπτης (απενεργοποίησης σε λειτουργία, ενεργοποίησης όταν είναι σβηστό)",
     ed_show_alerts: "Ειδοποιήσεις",
     ed_show_filter: "Φίλτρο",
     ed_speed_control: "Έλεγχος ταχύτητας",

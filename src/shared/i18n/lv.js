@@ -189,6 +189,7 @@ export default {
     ed_show_title: "Virsraksts",
     ed_show_subtitle: "Apakšvirsraksts",
     ed_show_sensors: "Mērījumi",
+    ed_timers_by_state: "Tikai atbilstošais taimeris (izslēgšanas darbības laikā, ieslēgšanas, kad izslēgts)",
     ed_show_alerts: "Brīdinājumi",
     ed_show_filter: "Filtrs",
     ed_speed_control: "Ātruma vadība",

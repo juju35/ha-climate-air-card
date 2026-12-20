@@ -189,6 +189,7 @@ export default {
     ed_show_title: "Tytuł",
     ed_show_subtitle: "Podtytuł",
     ed_show_sensors: "Pomiary",
+    ed_timers_by_state: "Tylko właściwy timer (wyłączenia w pracy, włączenia gdy wyłączony)",
     ed_show_alerts: "Alerty",
     ed_show_filter: "Filtr",
     ed_speed_control: "Sterowanie prędkością",
