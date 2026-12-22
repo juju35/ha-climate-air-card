@@ -288,7 +288,9 @@ test("heat pump: TOUG multi-zone (T.One, #70) — a thermostat per room, hot wat
   // The single-thermostat setpoint is gone once the rooms have their own.
   assert.doesNotMatch(out, /number\.t_one_thermostat\b/);
   // The hot water tank from its sensors: temperature, fill and remaining volume.
-  assert.match(out, /Ballon 46 °C · 75 % · 160 L/);
+  assert.match(out.replace(/<[^>]*>/g, ""), /Ballon 46 °C · 75 % · 160 L/);
+  // Each figure of the tank opens its own graph.
+  assert.equal(new Set(["Ballon", "75 %", "160 L"].map((x) => opens(out, x)[0])).size, 3);
   // The fault as a red chip.
   assert.match(out, /class="chip alert"[\s\S]*?Sonde ECS/);
   // Tapping a room's + sends number.set_value on that room once the taps stop.
@@ -1312,6 +1314,54 @@ test("chips carry their entity and a click opens its more-info", () => {
   assert.match(html(mount(lib, "climate-air-fan-card", { entity: "fan.bedroom_fan_fan" }, makeHass())), /data-more-info="sensor\.bedroom_fan_relative_humidity"/);
 });
 
+// The entity a line or a figure of a card opens, from its text.
+const opens = (out, text) => {
+  const el = [...out.matchAll(/<(?:div|span) class="(?:line|line tline|tsec|big|pt)"([^>]*)>(.*?)<\/(?:div|span)>/g)].find((x) => x[2].replace(/<[^>]*>/g, "").includes(text));
+  assert.ok(el, `no line with ${text}`);
+  return [el[1].match(/data-more-info="([^"]*)"/)?.[1], el[1].match(/data-more-view="([^"]*)"/)?.[1]];
+};
+const indoor = "sensor.air_conditioner_indoor_temperature";
+
+test("air conditioner: the room and outdoor temperatures open their graph, on the mini and full cards", () => {
+  for (const tag of ["climate-air-aircon-card", "climate-air-aircon-mini-card"]) {
+    const h = makeHass("en", { "climate.air_conditioner": { state: "off" } });
+    delete h.states[indoor];
+    const el = mount(lib, tag, { entity: "climate.air_conditioner" }, h);
+    const out = html(el);
+    // No sensor of its own: the climate entity's history (temperature and target), not its controls.
+    assert.deepEqual(opens(out, "25.5"), ["climate.air_conditioner", "history"]);
+    if (tag.includes("mini")) assert.deepEqual(opens(out, "Outdoor"), ["sensor.air_conditioner_outdoor_temperature", undefined]);
+    const events = [];
+    el.dispatchEvent = (ev) => events.push({ ...ev.detail });
+    const target = { dataset: { moreInfo: "climate.air_conditioner", moreView: "history" } };
+    el._onClick({ composedPath: () => [target] });
+    el.shadowRoot.emit("keydown", { key: "Enter", target, preventDefault() {} });
+    assert.deepEqual(events, Array(2).fill({ entityId: "climate.air_conditioner", view: "history" }));
+    assert.equal(h.calls.length, 0);
+  }
+});
+
+test("air conditioner: the room temperature opens the sensor it comes from", () => {
+  const card = (config = {}, edit = () => {}) => {
+    const h = makeHass("en");
+    h.states["sensor.room"] = { entity_id: "sensor.room", state: "19.3", attributes: { unit_of_measurement: "°C" } };
+    edit(h);
+    return html(mount(lib, "climate-air-aircon-card", { entity: "climate.air_conditioner", ...config }, h));
+  };
+  assert.deepEqual(opens(card(), "25.5"), [indoor, undefined]);
+  // temperature_entity in large, the unit's own reading under it: each opens its own graph.
+  const ext = card({ temperature_entity: "sensor.room" });
+  assert.deepEqual(opens(ext, "19.3"), ["sensor.room", undefined]);
+  assert.deepEqual(opens(ext, "25.5"), [indoor, undefined]);
+  // A second climate entity (zone) on the device: the sensor may be the other zone's.
+  const zoned = (h) => {
+    h.states["climate.zone_2"] = { ...h.states["climate.air_conditioner"], entity_id: "climate.zone_2" };
+    h.entities["climate.zone_2"] = { ...h.entities["climate.air_conditioner"], entity_id: "climate.zone_2" };
+  };
+  assert.deepEqual(opens(card({}, zoned), "25.5"), ["climate.air_conditioner", "history"]);
+  assert.deepEqual(opens(card({ entities: { indoor_temp: indoor } }, zoned), "25.5"), [indoor, undefined]);
+});
+
 test("overview: the filter alert chip opens its entity's more-info, not the device's card", () => {
   const { el, body } = overview();
   assert.match(body, /class="chip alert" data-more-info="sensor\.bedroom_purifier_filter_lifetime"/);
@@ -1734,7 +1784,7 @@ test("heat pump metered: running from the power threshold, read-only, with its m
   // The monitoring lines: heat output, flow / return with ΔT, flow rate, electrical and heat energy.
   assert.match(out, /Heat output 20 kW/);
   // The figures of a line wrap between them, each one whole.
-  assert.match(out, /<div class="line parts">[\s\S]*?<span class="pt">Flow 35 °C<\/span> · <span class="pt">Return 30 °C<\/span> · <span class="pt">ΔT 5<\/span>/);
+  assert.match(out, /<div class="line parts">[\s\S]*?<span class="pt"[^>]*>Flow 35 °C<\/span> · <span class="pt"[^>]*>Return 30 °C<\/span> · <span class="pt">ΔT 5<\/span>/);
   assert.match(out, /Flow rate 900 l\/h/);
   // An energy in Wh is scaled to kWh from 1,000 Wh; other units stay as given.
   assert.match(out, /Electrical energy 4\.9 kWh/);
@@ -1913,7 +1963,7 @@ test("air conditioner: temperature_entity shows a room sensor first, the unit's 
   const cfg = { entity: "climate.air_conditioner", temperature_entity: "sensor.living_room_probe" };
   const out = html(mount(lib, "climate-air-aircon-card", cfg, withSensor("23.8")));
   assert.match(out, /<span class="val">23\.8<small> °C/);
-  assert.match(out, /<div class="tsec"><ha-icon icon="mdi:thermostat"><\/ha-icon><span>Unit 25\.5 °C<\/span><\/div>/);
+  assert.match(out, /<div class="tsec"[^>]*><ha-icon icon="mdi:thermostat"><\/ha-icon><span>Unit 25\.5 °C<\/span><\/div>/);
   // Without the unit's line, and back to the unit when the sensor is unavailable.
   assert.doesNotMatch(html(mount(lib, "climate-air-aircon-card", { ...cfg, show_device_temperature: false }, withSensor("23.8"))), /class="tsec"/);
   const down = html(mount(lib, "climate-air-aircon-card", cfg, withSensor("unavailable")));
