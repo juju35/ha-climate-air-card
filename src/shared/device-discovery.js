@@ -1,6 +1,6 @@
 // ── Device discovery ─────────────────────────────────────────────────────────
 // Feature flags (homeassistant.components.fan / climate).
-import { caUnavailable } from "./i18n-helpers.js";
+import { caEsc, caUnavailable } from "./i18n-helpers.js";
 import { CA_HP_OFF } from "./heat-pumps.js";
 
 export const CA_FAN_SET_SPEED = 1;
@@ -31,15 +31,24 @@ export const caClimateRange = (a) => {
   return { low: Number(a.target_temp_low), high: Number(a.target_temp_high) };
 };
 
-// Opens Home Assistant's more-info dialog of `entityId`, from the element `el`.
-export const caMoreInfo = (el, entityId) => el.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId } }));
+// Opens Home Assistant's more-info dialog of `entityId`, from the element `el`; `view` ("history") picks its view.
+export const caMoreInfo = (el, entityId, view) =>
+  el.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId, ...(view ? { view } : {}) } }));
+
+// The attributes that make a measurement a button opening the graph of its entity ("" without one). The more-info of a
+// sensor starts with its graph; the one of a climate or water_heater entity starts with its controls, so its history
+// view is asked for: the temperature and the target over time, and nothing there to change by mistake.
+export const caMoreAttrs = (entity, title = "") =>
+  entity
+    ? ` data-more-info="${caEsc(entity)}"${/^(climate|water_heater)\./.test(entity) ? ' data-more-view="history"' : ""} role="button" tabindex="0"${title ? ` title="${caEsc(title)}"` : ""}`
+    : "";
 
 // Chips are not buttons: Enter or Space on a focused one opens its more-info, like a click. True when handled.
 export const caChipKey = (host, ev) => {
   const entity = ev.target?.dataset?.moreInfo;
   if (!entity || (ev.key !== "Enter" && ev.key !== " ")) return false;
   ev.preventDefault();
-  caMoreInfo(host, entity);
+  caMoreInfo(host, entity, ev.target.dataset.moreView);
   return true;
 };
 

@@ -11,7 +11,7 @@
 // The width of an element's whole text in fractional pixels, even while it is cut with an ellipsis (0 when hidden).
 import { caEsc, caFmtNum, caIntlLang, caLang, caNum, caT, caUnavailable, caValueLabel } from "./i18n-helpers.js";
 import { CA_IDLE, CA_PRESET_ICON } from "./colors.js";
-import { CA_FAN_PRESET, CA_FAN_SET_SPEED, CA_TEMP_DEBOUNCE, caAreaName, caChipKey, caDeviceEntities, caDeviceName, caDeviceOf, caFindEntities, caFindKey, caFocusKey, caMoreInfo, caName, caPatchAround, caRestoreFocus, caRoleOf, caTempData, caWrite } from "./device-discovery.js";
+import { CA_FAN_PRESET, CA_FAN_SET_SPEED, CA_TEMP_DEBOUNCE, caAreaName, caChipKey, caDeviceEntities, caDeviceName, caDeviceOf, caFindEntities, caFindKey, caFocusKey, caMoreAttrs, caMoreInfo, caName, caPatchAround, caRestoreFocus, caRoleOf, caTempData, caWrite } from "./device-discovery.js";
 import { CA_KIND_ICONS, caSwitchInfo } from "./climate-cards.js";
 import { CA_FILTER_WARNING, CA_RESET_ARM, caBar, caFilterLevel, caLine, caPill } from "./mini-cards.js";
 import { CA_ART, caPicture, caVariant } from "./illustrations.js";
@@ -457,6 +457,11 @@ export class CaCard extends CaElement {
     return caPicture(this.constructor.kind, m.variant, m);
   }
 
+  // The attributes that make the measurement of entity `id` open its graph (its name in the tooltip).
+  _more(id) {
+    return this._st(id) ? caMoreAttrs(id, this._label(id)) : "";
+  }
+
   // A chip with an icon and a value; `cls` tints it (warn, alert). With an `entity`, a click (or Enter / Space) opens
   // its more-info.
   _chip(icon, text, cls = "", title = "", entity = "") {
@@ -755,7 +760,7 @@ export class CaCard extends CaElement {
     if (!el || el.disabled) return;
     const d = el.dataset;
     if (d.moreInfo) {
-      caMoreInfo(this, d.moreInfo);
+      caMoreInfo(this, d.moreInfo, d.moreView);
       return;
     }
     if (d.toggle) {

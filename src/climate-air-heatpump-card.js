@@ -268,10 +268,10 @@ class ClimateAirHeatpumpCard extends CaClimateCard {
     if (climate) base = this._climate(r);
     else if (metered) {
       // Measured, not controlled: no setpoint; the room temperature only if a sensor gives one.
-      base = { mode: st.state, on: hp.on, cur: this._num(ent.indoor_temp), range: null, target: null };
+      base = { mode: st.state, on: hp.on, cur: this._num(ent.indoor_temp), curId: ent.indoor_temp, range: null, target: null };
     } else {
       // Without a climate entity: the room temperature and the setpoint come from the device's sensors.
-      base = { mode: st.state, on: hp.on, cur: this._num(ent.indoor_temp), range: null, target: this._num(ent.setpoint) };
+      base = { mode: st.state, on: hp.on, cur: this._num(ent.indoor_temp), curId: ent.indoor_temp, range: null, target: this._num(ent.setpoint) };
       if (hp.on) this._lastOn = st.state;
     }
     const chips = [];
@@ -323,11 +323,15 @@ class ClimateAirHeatpumpCard extends CaClimateCard {
       // for a metered pump (its entity's state is a raw power reading).
       sub: climate ? preset : metered ? "" : hp.on ? this._fmtState(r.id) : "",
       cur: base.cur,
+      curId: base.curId,
       devCur: base.devCur,
+      devCurId: base.devCurId,
       target: hp.on ? base.target : null,
       range: hp.on ? base.range : null,
       tank: hp.tank,
       tankTarget: hp.tankTarget,
+      // The tank entity gives its temperature, else the tank's own sensor.
+      tankId: this._st(ent.dhw)?.attributes.current_temperature != null ? ent.dhw : ent.tank_temp,
       tankPct: dhwPct,
       dhwPct: this._fmtSensor(ent.dhw_pct),
       dhwVol: this._fmtSensor(ent.dhw_volume),
@@ -379,24 +383,24 @@ class ClimateAirHeatpumpCard extends CaClimateCard {
     const ent = this._r.ent;
     const lines = [];
     const heat = this._fmtSensor(ent.heat_power);
-    if (heat) lines.push(caLine("mdi:fire", `${this._t("heat_power")} ${heat}`));
+    if (heat) lines.push(caLine("mdi:fire", `${this._t("heat_power")} ${heat}`, this._more(ent.heat_power)));
     const flow = this._num(ent.flow_temp);
     const ret = this._num(ent.return_temp);
     if (flow != null || ret != null) {
       const parts = [];
-      if (flow != null) parts.push(`${this._t("flow_temp")} ${this._temp(flow, 1)}`);
-      if (ret != null) parts.push(`${this._t("return_temp")} ${this._temp(ret, 1)}`);
+      if (flow != null) parts.push([`${this._t("flow_temp")} ${this._temp(flow, 1)}`, this._more(ent.flow_temp)]);
+      if (ret != null) parts.push([`${this._t("return_temp")} ${this._temp(ret, 1)}`, this._more(ent.return_temp)]);
       if (flow != null && ret != null) parts.push(`${this._t("delta_t")} ${caFmtNum(this._intlLang(), Math.abs(flow - ret), 1)}`);
       lines.push(caLineParts("mdi:swap-vertical", parts));
     }
     const rate = this._fmtSensor(ent.flow_rate);
-    if (rate) lines.push(caLine("mdi:pump", `${this._t("flow_rate")} ${rate}`));
+    if (rate) lines.push(caLine("mdi:pump", `${this._t("flow_rate")} ${rate}`, this._more(ent.flow_rate)));
     const elec = this._fmtEnergy(ent.energy);
     const heatE = this._fmtEnergy(ent.heat_energy);
     if (elec || heatE) {
       const parts = [];
-      if (elec) parts.push(`${this._t("elec_energy")} ${elec}`);
-      if (heatE) parts.push(`${this._t("heat_energy")} ${heatE}`);
+      if (elec) parts.push([`${this._t("elec_energy")} ${elec}`, this._more(ent.energy)]);
+      if (heatE) parts.push([`${this._t("heat_energy")} ${heatE}`, this._more(ent.heat_energy)]);
       lines.push(caLineParts("mdi:lightning-bolt", parts));
     }
     return lines.join("");
@@ -418,12 +422,21 @@ class ClimateAirHeatpumpCard extends CaClimateCard {
   // Under the temperatures: the hot water tank — its temperature and target, its fill as a percentage and its remaining
   // volume, whichever the device reports.
   _heroLine(m) {
+    const target = m.tankTarget != null ? ` → ${this._temp(m.tankTarget, 0)}` : "";
+    return this._tankLine(m, target, m.dhwVol) + this._monitorLines();
+  }
+
+  // The hot water tank's line, each figure opening the graph of its own entity.
+  _tankLine(m, target = "", volume = null) {
+    const ent = this._r.ent;
     const parts = [];
-    if (m.tank != null) parts.push(`${this._temp(m.tank, 0)}${m.tankTarget != null ? ` → ${this._temp(m.tankTarget, 0)}` : ""}`);
-    if (m.dhwPct) parts.push(m.dhwPct);
-    if (m.dhwVol) parts.push(m.dhwVol);
-    const tank = parts.length ? caLine("mdi:water-boiler", `${this._t("tank")} ${parts.join(" · ")}`) : "";
-    return tank + this._monitorLines();
+    if (m.tank != null) parts.push([`${this._temp(m.tank, 0)}${target}`, this._more(m.tankId)]);
+    if (m.dhwPct) parts.push([m.dhwPct, this._more(ent.dhw_pct)]);
+    if (volume) parts.push([volume, this._more(ent.dhw_volume)]);
+    if (!parts.length) return "";
+    parts[0][0] = `${this._t("tank")} ${parts[0][0]}`;
+    // A single figure: the whole line takes the tap.
+    return parts.length > 1 ? caLineParts("mdi:water-boiler", parts) : caLine("mdi:water-boiler", ...parts[0]);
   }
 
   _controls(m) {
@@ -604,13 +617,10 @@ class ClimateAirHeatpumpCard extends CaClimateCard {
 
   _miniInfo(m) {
     // A metered pump has no room temperature to lead with: show its COP (its headline figure) instead.
-    const lines = [m.metered ? (m.cop != null ? caLine("mdi:gauge", `${this._t("cop")} ${caFmtNum(this._intlLang(), m.cop, 1)}`) : "") : this._tempLine(m)].filter(Boolean);
-    if (m.tank != null || m.dhwPct) {
-      const txt = [m.tank != null ? this._temp(m.tank, 0) : null, m.dhwPct].filter(Boolean).join(" · ");
-      lines.push(caLine("mdi:water-boiler", `${this._t("tank")} ${txt}`));
-    }
+    const lines = [m.metered ? (m.cop != null ? caLine("mdi:gauge", `${this._t("cop")} ${caFmtNum(this._intlLang(), m.cop, 1)}`, this._more(this._r.ent.cop)) : "") : this._tempLine(m)].filter(Boolean);
+    lines.push(this._tankLine(m));
     const out = this._config.show_sensors ? this._outdoorText() : null;
-    if (out) lines.push(caLine("mdi:home-thermometer-outline", `${this._t("outdoor")} ${out}`));
+    if (out) lines.push(caLine("mdi:home-thermometer-outline", `${this._t("outdoor")} ${out}`, this._more(this._outdoorId())));
     return lines.join("");
   }
 

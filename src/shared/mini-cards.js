@@ -141,8 +141,13 @@ export function caFilterLevel(pct, warning) {
   return pct <= Math.max(warn, CA_FILTER_REPLACE) ? "soon" : null;
 }
 
-export const caLine = (icon, text) => `<div class="line"><ha-icon icon="${icon}"></ha-icon><span>${caEsc(text)}</span></div>`;
+// `more`: the attributes that make the line open the graph of its entity (caMoreAttrs).
+export const caLine = (icon, text, more = "") => `<div class="line"${more}><ha-icon icon="${icon}"></ha-icon><span>${caEsc(text)}</span></div>`;
 // A line of several figures (« Flow 24.2 °C · Return 22.2 °C · ΔT 2 »): it wraps between the figures instead of
-// cutting the end off in a narrow card, each figure staying whole.
+// cutting the end off in a narrow card, each figure staying whole. A part is a text, or [text, more] when it opens the
+// graph of its own entity.
 export const caLineParts = (icon, parts) =>
-  `<div class="line parts"><ha-icon icon="${icon}"></ha-icon><span>${parts.map((p) => `<span class="pt">${caEsc(p)}</span>`).join(" · ")}</span></div>`;
+  `<div class="line parts"><ha-icon icon="${icon}"></ha-icon><span>${parts
+    .map((p) => [p].flat())
+    .map(([text, more = ""]) => `<span class="pt"${more}>${caEsc(text)}</span>`)
+    .join(" · ")}</span></div>`;

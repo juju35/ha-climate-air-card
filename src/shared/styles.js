@@ -144,6 +144,21 @@ export const CA_STYLES = `${CA_ART_STYLES}
   .line.parts > span { white-space: normal; overflow: visible; }
   .line.parts .pt { white-space: nowrap; }
   .line b { color: var(--primary-text-color); font-weight: 500; }
+  /* A measurement that opens its graph: the whole line, and half of the gap above and below it, takes the tap; the
+     lines are taller under a finger. */
+  :is(.line, .tsec, .big, .pt)[data-more-info] { position: relative; cursor: pointer; border-radius: 4px; -webkit-tap-highlight-color: transparent; }
+  :is(.line, .tsec, .big, .pt)[data-more-info]::after { content: ""; position: absolute; inset: -3px 0; border-radius: inherit; }
+  :is(.line, .tsec, .big, .pt)[data-more-info]:active::after { background: color-mix(in srgb, var(--primary-text-color, #212121) 10%, transparent); }
+  :is(.line, .tsec, .big, .pt)[data-more-info]:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 1px; }
+  .line.parts .pt[data-more-info] { display: inline-block; overflow: visible; }
+  @media (hover: hover) {
+    :is(.line, .tsec, .big, .pt)[data-more-info]:hover::after { background: color-mix(in srgb, var(--primary-text-color, #212121) 6%, transparent); }
+  }
+  @media (pointer: coarse) {
+    :is(.line, .tsec)[data-more-info] { min-height: 26px; }
+    .line.parts:has(.pt[data-more-info]) { line-height: 26px; }
+    .line.parts:has(.pt[data-more-info]) ha-icon { margin-top: 6px; }
+  }
   .mcontrols { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; flex-shrink: 0; }
   /* The mini card's speed slider: the bar's line, its thumb draggable. */
   .mbar.mslider input[type=range] { height: 20px; }
