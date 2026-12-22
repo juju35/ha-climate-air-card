@@ -264,7 +264,7 @@ class ClimateAirAirconCard extends CaClimateCard {
 
   _model(r) {
     const c = this._config;
-    const { ent, a, mode, on, cur, devCur, range, target } = this._climate(r);
+    const { ent, a, mode, on, cur, curId, devCur, devCurId, range, target } = this._climate(r);
     const freq = this._num(ent.compressor);
     // The compressor (or what the climate entity says it does) tells whether it is actually cooling or heating.
     const action = a.hvac_action;
@@ -287,7 +287,9 @@ class ClimateAirAirconCard extends CaClimateCard {
       sub: preset,
       fanMode,
       cur,
+      curId,
       devCur,
+      devCurId,
       target,
       range,
       chips,
@@ -316,7 +318,7 @@ class ClimateAirAirconCard extends CaClimateCard {
     const lines = [this._tempLine(m)];
     if (m.running && (m.fanMode || m.sub)) lines.push(caLine("mdi:fan", [m.fanMode, m.sub].filter(Boolean).join(" · ")));
     const out = this._config.show_sensors ? this._fmtSensor(this._r.ent.outdoor_temp) : null;
-    if (out) lines.push(caLine("mdi:home-thermometer-outline", `${this._t("outdoor")} ${out}`));
+    if (out) lines.push(caLine("mdi:home-thermometer-outline", `${this._t("outdoor")} ${out}`, this._more(this._r.ent.outdoor_temp)));
     lines.push(this._filterLine(m.filterState));
     return lines.join("");
   }

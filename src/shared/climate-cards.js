@@ -120,13 +120,13 @@ export class CaClimateCard extends CaCard {
     const cur = m.cur != null ? `<span class="val">${caFmtNum(this._intlLang(), m.cur)}<small> ${caEsc(this._unit())}</small></span>` : "";
     const target = this._showTarget(m) ? `<span class="arrow">→ ${caEsc(this._targetText(m))}</span>` : "";
     if (!cur) return `<div class="big"><span class="state-big">${caEsc(m.statusText)}</span></div>${this._heroLine(m)}`;
-    return `<div class="big">${cur}${target}</div>${this._devTempLine(m)}${this._heroLine(m)}`;
+    return `<div class="big"${this._more(m.curId)}>${cur}${target}</div>${this._devTempLine(m)}${this._heroLine(m)}`;
   }
 
   // The unit's own temperature, under the room sensor's (temperature_entity).
   _devTempLine(m) {
     if (m.devCur == null) return "";
-    return `<div class="tsec"><ha-icon icon="mdi:thermostat"></ha-icon><span>${caEsc(this._t("device_temp"))} ${caEsc(this._temp(m.devCur))}</span></div>`;
+    return `<div class="tsec"${this._more(m.devCurId)}><ha-icon icon="mdi:thermostat"></ha-icon><span>${caEsc(this._t("device_temp"))} ${caEsc(this._temp(m.devCur))}</span></div>`;
   }
 
   _controls(m) {
@@ -247,6 +247,13 @@ export class CaClimateCard extends CaCard {
     // sensor is unavailable.
     const own = a.current_temperature != null ? Number(a.current_temperature) : this._num(ent.indoor_temp);
     const ext = this._config.temperature_entity ? this._num(this._config.temperature_entity) : null;
+    // The entity whose graph the unit's own reading opens: its indoor sensor (a graph of that temperature alone, kept
+    // for years) when it reads the temperature shown, else the climate entity. A device with several climate entities
+    // (zones) has one sensor that may be another zone's: the climate entity then, unless the sensor was set by hand.
+    const zoned = r.list.some((e) => e.entity_id.startsWith("climate."));
+    const sensor = this._num(ent.indoor_temp);
+    const same = sensor != null && Math.abs(sensor - own) < 0.1 && (!zoned || this._config.entities?.indoor_temp);
+    const ownId = same || a.current_temperature == null ? ent.indoor_temp : r.id;
     return {
       ent,
       st,
@@ -254,6 +261,8 @@ export class CaClimateCard extends CaCard {
       mode,
       on: mode !== "off",
       cur: ext ?? own,
+      curId: ext != null ? this._config.temperature_entity : ownId,
+      devCurId: ownId,
       devCur: ext != null && own != null && this._config.show_device_temperature !== false ? own : null,
       range,
       target: range ? null : this._target(st),
@@ -264,7 +273,7 @@ export class CaClimateCard extends CaCard {
   _tempLine(m) {
     if (m.cur == null) return "";
     const target = this._showTarget(m) ? ` → ${this._targetText(m)}` : "";
-    return `<div class="line tline"><ha-icon icon="mdi:thermometer"></ha-icon><span><b>${caEsc(this._temp(m.cur))}</b>${caEsc(target)}</span></div>`;
+    return `<div class="line tline"${this._more(m.curId)}><ha-icon icon="mdi:thermometer"></ha-icon><span><b>${caEsc(this._temp(m.cur))}</b>${caEsc(target)}</span></div>`;
   }
 
   // The line under the temperatures (the fan mode of an air conditioner).
