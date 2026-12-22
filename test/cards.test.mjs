@@ -1349,6 +1349,12 @@ test("air conditioner: the room temperature opens the sensor it comes from", () 
     return html(mount(lib, "climate-air-aircon-card", { entity: "climate.air_conditioner", ...config }, h));
   };
   assert.deepEqual(opens(card(), "25.5"), [indoor, undefined]);
+  // A sensor that reads something else than the temperature shown: the climate entity's history, even when set by hand.
+  const off = (h) => {
+    h.states[indoor] = { ...h.states[indoor], state: "27" };
+  };
+  assert.deepEqual(opens(card({}, off), "25.5"), ["climate.air_conditioner", "history"]);
+  assert.deepEqual(opens(card({ entities: { indoor_temp: "sensor.room" } }), "25.5"), ["climate.air_conditioner", "history"]);
   // temperature_entity in large, the unit's own reading under it: each opens its own graph.
   const ext = card({ temperature_entity: "sensor.room" });
   assert.deepEqual(opens(ext, "19.3"), ["sensor.room", undefined]);
@@ -1779,6 +1785,10 @@ test("heat pump metered: running from the power threshold, read-only, with its m
   assert.doesNotMatch(out, /data-action="setstep"/);
   // COP is the headline (a provided sensor wins), with today's and the seasonal figures.
   assert.match(out, /mdi:gauge[\s\S]*?COP 4\.1/);
+  // The COP opens its sensor; a computed one (the sensor unavailable) has no graph.
+  const cop = (over) => html(mount(lib, "climate-air-heatpump-mini-card", METERED, meteredHass(5100, over)));
+  assert.equal(opens(cop({}), "COP")[0], "sensor.hp_cop");
+  assert.equal(opens(cop({ "sensor.hp_cop": { entity_id: "sensor.hp_cop", state: "unavailable", attributes: {} } }), "COP")[0], undefined);
   assert.match(out, /COP today 3\.4/);
   assert.match(out, /SCOP 3\.5/);
   // The monitoring lines: heat output, flow / return with ΔT, flow rate, electrical and heat energy.

@@ -3,7 +3,7 @@
 ## 2.32.0 - 2026-12-22
 
 ### Features
-- **Air conditioner and heat pump cards — tap a measurement to see its graph**: the room temperature, the unit's own temperature, the outdoor temperature, the hot water tank and the heat pump's monitoring figures (COP on the mini card, heat output, flow and return, flow rate, energy) open the graph of their entity, on the mini cards and the full cards, as the chips already do. The room temperature opens its sensor (`temperature_entity`, else the device's indoor sensor); a temperature only the `climate` or `water_heater` entity gives opens that entity's history, with its target.
+- **Air conditioner and heat pump cards — tap a measurement to see its graph**: the room temperature, the unit's own temperature, the outdoor temperature, the hot water tank and the heat pump's monitoring figures (COP on the mini card, heat output, flow and return, flow rate, energy) open the graph of their entity, on the mini cards and the full cards, as the chips already do. The room temperature opens its sensor (`temperature_entity`, else the device's indoor sensor when it reads the temperature shown); a temperature only the `climate` or `water_heater` entity gives opens that entity's history, with its target.
 
 ## 2.31.0 - 2026-12-20
 

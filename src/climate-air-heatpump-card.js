@@ -282,7 +282,9 @@ class ClimateAirHeatpumpCard extends CaClimateCard {
     // COP first — the figure people look at first on a heat pump — then today's and the seasonal figures. A metered
     // pump has one only while its compressor runs (not while only its source pumps do).
     const cop = (metered ? hp.active : hp.on) ? this._cop(ent, metered) : null;
-    if (cop != null) chips.push(this._chip("mdi:gauge", `${this._t("cop")} ${caFmtNum(this._intlLang(), cop, 1)}`, "", this._t("cop"), ent.cop));
+    // Its sensor, for its graph: none when the COP is computed.
+    const copId = this._num(ent.cop) != null ? ent.cop : "";
+    if (cop != null) chips.push(this._chip("mdi:gauge", `${this._t("cop")} ${caFmtNum(this._intlLang(), cop, 1)}`, "", this._t("cop"), copId));
     const copToday = this._fmtSensor(ent.cop_today);
     if (copToday) chips.push(this._chip("mdi:sigma", `${this._t("cop_today")} ${copToday}`, "", this._label(ent.cop_today), ent.cop_today));
     const scop = this._fmtSensor(ent.scop);
@@ -319,6 +321,7 @@ class ClimateAirHeatpumpCard extends CaClimateCard {
       waterType: src.waterType,
       metered,
       cop,
+      copId,
       // The mode next to the area: the climate's preset, or the selected mode of a select (« Confort »); nothing
       // for a metered pump (its entity's state is a raw power reading).
       sub: climate ? preset : metered ? "" : hp.on ? this._fmtState(r.id) : "",
@@ -617,7 +620,7 @@ class ClimateAirHeatpumpCard extends CaClimateCard {
 
   _miniInfo(m) {
     // A metered pump has no room temperature to lead with: show its COP (its headline figure) instead.
-    const lines = [m.metered ? (m.cop != null ? caLine("mdi:gauge", `${this._t("cop")} ${caFmtNum(this._intlLang(), m.cop, 1)}`, this._more(this._r.ent.cop)) : "") : this._tempLine(m)].filter(Boolean);
+    const lines = [m.metered ? (m.cop != null ? caLine("mdi:gauge", `${this._t("cop")} ${caFmtNum(this._intlLang(), m.cop, 1)}`, this._more(m.copId)) : "") : this._tempLine(m)].filter(Boolean);
     lines.push(this._tankLine(m));
     const out = this._config.show_sensors ? this._outdoorText() : null;
     if (out) lines.push(caLine("mdi:home-thermometer-outline", `${this._t("outdoor")} ${out}`, this._more(this._outdoorId())));

@@ -248,11 +248,12 @@ export class CaClimateCard extends CaCard {
     const own = a.current_temperature != null ? Number(a.current_temperature) : this._num(ent.indoor_temp);
     const ext = this._config.temperature_entity ? this._num(this._config.temperature_entity) : null;
     // The entity whose graph the unit's own reading opens: its indoor sensor (a graph of that temperature alone, kept
-    // for years), else the climate entity. A device with several climate entities (zones) has one sensor that may be
-    // another zone's: the climate entity then, unless the sensor was set by hand.
+    // for years) when it reads the temperature shown, else the climate entity. A device with several climate entities
+    // (zones) has one sensor that may be another zone's: the climate entity then, unless the sensor was set by hand.
     const zoned = r.list.some((e) => e.entity_id.startsWith("climate."));
-    const sensor = this._num(ent.indoor_temp) != null && (!zoned || this._config.entities?.indoor_temp);
-    const ownId = sensor || a.current_temperature == null ? ent.indoor_temp : r.id;
+    const sensor = this._num(ent.indoor_temp);
+    const same = sensor != null && Math.abs(sensor - own) < 0.1 && (!zoned || this._config.entities?.indoor_temp);
+    const ownId = same || a.current_temperature == null ? ent.indoor_temp : r.id;
     return {
       ent,
       st,
