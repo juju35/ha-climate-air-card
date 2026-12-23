@@ -132,6 +132,24 @@ test("climate mini cards: no measurement is cut at phone widths, one power butto
   assert.deepEqual(bad, []);
 });
 
+test("climate mini cards: the keyboard focus stays on the power button that shows, at any width", { skip: !browser && "no browser" }, async () => {
+  const page = await open();
+  const entity = "climate.air_conditioner";
+  for (const width of [280, 360]) {
+    await mount(page, "climate-air-aircon-mini-card", { entity, illustration: false }, mockHass("en", { [entity]: { state: "heat" } }), width);
+    const action = await page.evaluate((id) => {
+      const el = window.__el;
+      const sr = el.shadowRoot;
+      [...sr.querySelectorAll("[data-action=power]")].find((n) => n.getBoundingClientRect().width > 0).focus();
+      const hass = el._hass;
+      el.hass = { ...hass, states: { ...hass.states, [id]: { ...hass.states[id], state: "off" } } };
+      return sr.activeElement?.dataset.action;
+    }, entity);
+    assert.equal(action, "power", `${width}px`);
+  }
+  await page.close();
+});
+
 test("status pills: the whole label, or only the dot when the label really does not fit", { skip: !browser && "no browser" }, async () => {
   const page = await open();
   const bad = [];

@@ -194,7 +194,7 @@ test("narrow mini cards: the controls move under the info, which keeps the card'
 
 test("climate mini cards: the power button in the classic header, the buttons under the measurements when they do not fit", () => {
   const entity = "climate.air_conditioner";
-  const wide = /min-width: 300\.02px/;
+  const wide = /width\s*>\s*300px/;
   const mini = (extra, changes = {}) => mount(lib, "climate-air-aircon-mini-card", { entity, ...extra }, makeHass("en", changes));
   const markup = (el) => el.shadowRoot.innerHTML.replace(/<style>[\s\S]*?<\/style>/g, "");
   const classic = mini({ illustration: false });

@@ -59,11 +59,17 @@ export const caFocusKey = (el) => {
   return data.length ? { tag: el.localName, data } : null;
 };
 
-export const caFindKey = (root, key) => [...root.querySelectorAll(key.tag)].find((n) => key.data.every(([k, v]) => n.getAttribute(k) === v));
+const caFindKeys = (root, key) => [...root.querySelectorAll(key.tag)].filter((n) => key.data.every(([k, v]) => n.getAttribute(k) === v));
+export const caFindKey = (root, key) => caFindKeys(root, key)[0];
 
 export const caRestoreFocus = (root, key) => {
   if (!key || root.activeElement) return;
-  caFindKey(root, key)?.focus({ preventScroll: true });
+  // A control drawn twice with one hidden by the CSS (the climate mini cards' power button): a hidden one refuses the
+  // focus, so the next one is tried.
+  for (const n of caFindKeys(root, key)) {
+    n.focus({ preventScroll: true });
+    if (root.activeElement) return;
+  }
 };
 
 // A dropdown or a slider that has the focus (open, dragged, moved with the arrows) must not be rebuilt under the

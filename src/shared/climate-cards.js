@@ -339,7 +339,7 @@ export class CaClimateCard extends CaCard {
     ha-card.mini .mcontrols { align-items: center; }
     /* The mini card's buttons stay next to the measurements while these fit whole, else they move under them. (Below
        300px the shared rules always put them under, and the power button goes with them, the header being too short.) */
-    @container (min-width: 300.02px) {
+    @container (width > 300px) {
       ha-card.mini .content { flex-wrap: wrap; row-gap: 8px; }
       ha-card.mini .info { flex: 1 1 auto; max-width: 100%; }
       ha-card.mini .picture + .info { max-width: calc(100% - 68px); }
