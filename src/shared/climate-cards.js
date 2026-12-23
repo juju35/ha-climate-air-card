@@ -276,6 +276,11 @@ export class CaClimateCard extends CaCard {
     return `<div class="line tline"${this._more(m.curId)}><ha-icon icon="mdi:thermometer"></ha-icon><span><b>${caEsc(this._temp(m.cur))}</b>${caEsc(target)}</span></div>`;
   }
 
+  // The mini card's power button sits in its classic header (see caMini).
+  _powerInHeader() {
+    return true;
+  }
+
   // The line under the temperatures (the fan mode of an air conditioner).
   _heroLine() {
     return "";
@@ -331,6 +336,19 @@ export class CaClimateCard extends CaCard {
     /* The − / + steppers: the shared outline button, its icon in the accent (what it changes). */
     .stepper .round { width: 44px; height: 44px; } .stepper .round ha-icon { color: var(--ca-color); }
     ha-card.mini .round[data-action=temp] { width: 36px; height: 36px; }
+    ha-card.mini .mcontrols { align-items: center; }
+    /* The mini card's buttons stay next to the measurements while these fit whole, else they move under them. (Below
+       300px the shared rules always put them under, and the power button goes with them, the header being too short.) */
+    @container (min-width: 300.02px) {
+      ha-card.mini .content { flex-wrap: wrap; row-gap: 8px; }
+      ha-card.mini .info { flex: 1 1 auto; max-width: 100%; }
+      ha-card.mini .picture + .info { max-width: calc(100% - 68px); }
+      ha-card.mini .mcontrols { margin-left: auto; }
+      ha-card.mini .mcontrols.head-power .power, ha-card.mini .mcontrols.power-only { display: none; }
+    }
+    @container (max-width: 300px) { ha-card.mini .header .power { display: none; } }
+    /* Four selects: two by two rather than three and one. */
+    @container (min-width: 342px) and (max-width: 457px) { .grid:has(> :nth-child(4):last-child) { grid-template-columns: 1fr 1fr; } }
     /* Narrow cards (inner width): the target stepper tightens so its buttons stay inside the card. */
     @container (max-width: 230px) { .stepper { gap: 8px; } .tv { min-width: 0; } }
     @container (max-width: 180px) {
