@@ -104,18 +104,29 @@ export const caMini = (Base) =>
       if (ev.detail === 0) this.shadowRoot.querySelector(".zoom")?.focus({ preventScroll: true });
     }
 
+    // Whether the power button goes to the classic header, as on the full card (the climate cards, whose many buttons
+    // would cut the measurements).
+    _miniPowerInHeader(m) {
+      return !m.illustrated && !!super._powerInHeader?.();
+    }
+
     _miniHtml(m) {
       this._miniRunning = !!m.running;
-      const btns = [...(m.online && this._config.show_controls ? this._miniButtons(m) : []), m.powerBtn].filter(Boolean);
+      const btns = (m.online && this._config.show_controls ? this._miniButtons(m) : []).filter(Boolean);
+      // The power button twice when it goes to the header: the CSS shows the header's one, or on a narrow card (no room
+      // in the header) the one among the buttons.
+      const headPower = this._miniPowerInHeader(m) ? m.powerBtn : "";
+      const ctrlsCls = headPower ? ` head-power${btns.length ? "" : " power-only"}` : "";
+      if (m.powerBtn) btns.push(m.powerBtn);
       const chips = m.chips.filter((x) => x.includes("chip warn") || x.includes("chip alert") || !m.online);
       // The banner's subtitle: the mode, or the room when the compact lines show the mode (see _subInBody).
       const head = m.illustrated
         ? this._banner(m, this._subInBody(m, false) ? caAreaName(this._hass, this._r.id) : m.sub)
-        : `<div class="header">${m.badge}${this._titles(m)}${this._zoomButton()}</div>`;
+        : `<div class="header">${m.badge}${this._titles(m)}${headPower}${this._zoomButton()}</div>`;
       return (
         `${this._styles(m.color, m.badgeColor)}<ha-card class="mini">${head}` +
         `<div class="content">${m.illustrated ? "" : this._picture(m)}<div class="info">${this._miniInfo(m)}${chips.length ? `<div class="chips">${chips.join("")}</div>` : ""}</div>` +
-        `${btns.length ? `<div class="mcontrols">${btns.join("")}</div>` : ""}</div></ha-card>`
+        `${btns.length ? `<div class="mcontrols${ctrlsCls}">${btns.join("")}</div>` : ""}</div></ha-card>`
       );
     }
   };

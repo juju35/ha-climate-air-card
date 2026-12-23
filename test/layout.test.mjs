@@ -192,6 +192,29 @@ test("narrow mini cards: the controls move under the info, which keeps the card'
   }
 });
 
+test("climate mini cards: the power button in the classic header, the buttons under the measurements when they do not fit", () => {
+  const entity = "climate.air_conditioner";
+  const wide = /width\s*>\s*300px/;
+  const mini = (extra, changes = {}) => mount(lib, "climate-air-aircon-mini-card", { entity, ...extra }, makeHass("en", changes));
+  const markup = (el) => el.shadowRoot.innerHTML.replace(/<style>[\s\S]*?<\/style>/g, "");
+  const classic = mini({ illustration: false });
+  // Twice in the markup, one shown at a time: the header's above 300px, the one among the buttons under it.
+  assert.match(markup(classic), /<div class="header">.*?class="power on".*?class="zoom".*?class="mcontrols head-power">.*?class="power on"/s);
+  const rs = rules(classic);
+  assert.equal(decl(rs, "ha-card.mini .mcontrols.head-power .power", wide).display, "none");
+  assert.equal(decl(rs, "ha-card.mini .header .power", /max-width: 300px/).display, "none");
+  assert.equal(decl(rs, "ha-card.mini .content", wide)["flex-wrap"], "wrap");
+  assert.equal(decl(rs, "ha-card.mini .info", wide).flex, "1 1 auto", "the measurements keep their whole width");
+  // Off: the power button alone, no empty row of buttons.
+  assert.match(markup(mini({ illustration: false }, { [entity]: { state: "off" } })), /class="mcontrols head-power power-only"/);
+  // The illustrated header, and read-only cards: no power button in the header.
+  assert.equal(markup(mini({})).match(/data-action="power"/g).length, 1);
+  assert.doesNotMatch(markup(mini({ illustration: false, show_controls: false })), /data-action="power"/);
+  // The other mini cards keep theirs among their buttons.
+  const fan = mount(lib, "climate-air-fan-mini-card", { entity: "fan.bedroom_fan_fan", illustration: false }, makeHass());
+  assert.equal(markup(fan).match(/data-action="power"/g).length, 1);
+});
+
 test("wide cards keep their layout: the narrow rules only apply inside container queries", () => {
   for (const [tag, el] of cards()) {
     const rs = rules(el);
