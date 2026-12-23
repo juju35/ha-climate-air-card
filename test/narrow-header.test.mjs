@@ -105,6 +105,33 @@ test("overview: at phone widths the filter alert wraps between words, never insi
   assert.deepEqual(bad, []);
 });
 
+test("climate mini cards: no measurement is cut at phone widths, one power button shows", { skip: !browser && "no browser" }, async () => {
+  const page = await open();
+  const bad = [];
+  const entity = "climate.air_conditioner";
+  const state = { state: "heat", current_temperature: 18.9, temperature: 19.5, fan_mode: "auto" };
+  const range = { ...state, state: "heat_cool", temperature: null, target_temp_low: 19.5, target_temp_high: 24.5, supported_features: 442 };
+  const off = { ...state, state: "off" };
+  for (const [name, climate] of Object.entries({ state, range, off }))
+    for (const illustration of [false, "auto"])
+      for (const width of [326, 342, 357, 372, 412, 460]) {
+        await mount(page, "climate-air-aircon-mini-card", { entity, illustration, language: "fr" }, mockHass("fr", { [entity]: climate, "sensor.air_conditioner_outdoor_temperature": { state: -10.5 } }), width);
+        const r = await page.evaluate(() => {
+          const sr = window.__el.shadowRoot;
+          const card = sr.querySelector("ha-card").getBoundingClientRect();
+          const shown = (n) => n.getBoundingClientRect().width > 0;
+          return {
+            cut: [...sr.querySelectorAll(".line span")].filter((s) => s.scrollWidth > s.clientWidth + 1).map((s) => s.textContent),
+            power: [...sr.querySelectorAll("[data-action=power]")].filter(shown).length,
+            outside: [...sr.querySelectorAll("button")].filter(shown).some((b) => b.getBoundingClientRect().right > card.right || b.getBoundingClientRect().left < card.left),
+          };
+        });
+        if (r.cut.length || r.power !== 1 || r.outside) bad.push(`${name} ${illustration} ${width}px ${JSON.stringify(r)}`);
+      }
+  await page.close();
+  assert.deepEqual(bad, []);
+});
+
 test("status pills: the whole label, or only the dot when the label really does not fit", { skip: !browser && "no browser" }, async () => {
   const page = await open();
   const bad = [];
