@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.33.1 - 2026-12-24
+
+### Fixes
+- **Overview card**: the illustrated header follows a switch between the light and dark modes at once, without reloading the page or leaving the view.
+
 ## 2.33.0 - 2026-12-24
 
 ### Features
