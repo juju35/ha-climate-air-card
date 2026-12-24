@@ -22,6 +22,7 @@
   <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/matter.png" alt="Matter" width="64">&nbsp;&nbsp;
   <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/midea_ac_lan.png" alt="Midea" width="64">&nbsp;&nbsp;
   <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/dyson_local.png" alt="Dyson" width="64">&nbsp;&nbsp;
+  <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/philips.png" alt="Philips" width="64">&nbsp;&nbsp;
   <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/daikin_onecta.png" alt="Daikin Onecta" width="64">&nbsp;&nbsp;
   <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/melcloud.png" alt="MELCloud" width="64">&nbsp;&nbsp;
   <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/vicare.png" alt="Viessmann ViCare" width="64">&nbsp;&nbsp;
@@ -95,7 +96,7 @@ On narrow cards (6 columns of a Sections view), the status pill moves under the 
 - Animated illustration while it runs: the fan turns (faster with the speed), clean air rises and dust is drawn into the intake; the display ring and the floor light take the air quality colour. Six shapes: a tower (a tall box whose display shows the PM2.5), a round purifier, a square box, a Dyson-style bladeless loop, the SwitchBot Air Purifier (a squat rounded column) and the SwitchBot Air Purifier Table (a wooden side table on the purifier, its light strip in the air quality colour), picked from the device model or set with `illustration` (a Midea purifier is drawn as the square box)
 - Filter life bar (with its hours of use on hover) and a *Replace the filter* alert at 10 % or less; the hours of use alone when the device only counts those (SwitchBot)
 - Presets as segmented buttons (Auto, Sleep, Favorite…), or the device's mode select when it has no presets (HomeKit purifiers); speed slider, or the speeds as segmented buttons when the device gives them as a select (Midea's *Lowest*, *Low*, *Medium*, *High*, *Auto*) while it runs; favorite level in the Favorite preset
-- Temperature, humidity, PM10 and, when the device reports them, VOC and NO₂ chips (Dyson); child lock, sound and indicator light toggles
+- Temperature, humidity, PM10 and, when the device reports them, VOC and NO₂ (Dyson) and gas level (Philips) chips; child lock, sound and indicator light toggles
 
 ### Fan
 
@@ -274,6 +275,7 @@ The cards work with **any integration** that provides air purifiers and fans as 
 | <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/midea_ac_lan.png" alt="" width="16"> [Midea](https://www.home-assistant.io/integrations/midea/) (built in, Home Assistant 2026.8), [Midea AC LAN](https://github.com/wuwentao/midea_ac_lan), [Midea Smart AC](https://github.com/mill1000/midea-ac-py), [Midea Air Appliances (LAN)](https://github.com/nbogojevic/homeassistant-midea-air-appliances-lan) and [Midea Auto Cloud](https://github.com/sususweet/midea_auto_cloud) (Marketplace) | Every Midea appliance of these cards, with the Midea logo and its own illustration: **air conditioners** (wall split, Breezeless, floor console, PortaSplit, U-shaped and box window units, portable and Duo — the options, *Full dust* filter alert and filter reset), **dehumidifiers** (tower or Cube: the tank level, the *Tank full* alert, the fan speed), **humidifiers** (evaporative), **air purifiers** (no fan entity: the card adopts their power switch, with their mode and fan speed selects, PM2.5, TVOC, filter life and child lock — a `lock` with Midea AC LAN), **fans** (standing, tower, integrated ceiling fan), **fresh air appliances** on the ventilation card and **heat pumps** (M-Thermal, Heat Pump Wi-Fi Controller) on the heat pump card |
 | <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/homekit.png" alt="" width="16"> [HomeKit Device](https://www.home-assistant.io/integrations/homekit_controller/) (built in) | The mode select as presets when the purifier has none; an air quality index on the HomeKit 1–5 scale |
 | <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/dyson_local.png" alt="" width="16"> [Dyson](https://github.com/libdyson-wg/ha-dyson) (Marketplace) | VOC and NO₂ chips, the HEPA filter life, and a bladeless loop illustration |
+| <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/philips.png" alt="" width="16"> [Philips AirPurifier (CoAP)](https://github.com/kongo09/philips-airpurifier-coap) (Marketplace) | The gas level as a chip (*Gas L1*) next to the PM2.5, the temperature and the humidity, on the purifiers with a gas sensor (AC4221…); the VOC level the same way |
 | <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/daikin_onecta.png" alt="" width="16"> [Daikin Onecta](https://github.com/jwillemsen/daikin_onecta) (Marketplace) | Altherma heat pumps: the heat pump card, with the hot water tank (`water_heater`) of the same device |
 | <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/melcloud.png" alt="" width="16"> [MELCloud](https://www.home-assistant.io/integrations/melcloud/) (built in) | Ecodan air-to-water heat pumps (climate zones and hot water tank) on the heat pump card; the air conditioners stay on the air conditioner card |
 | <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/vicare.png" alt="" width="16"> [Viessmann ViCare](https://www.home-assistant.io/integrations/vicare/) (built in) | Vitocal heat pumps, including the ground-source Vitocal 2xx-G: heating circuits and hot water tank on the heat pump card |
@@ -344,7 +346,7 @@ The purifier, fan and air conditioner cards, and their mini cards, share these o
 | `illustration_theme` | ❌ | `auto` | The header's picture by day or by night: `auto` (follows the Home Assistant theme: night with a dark theme, day with a light theme), `day` or `night`. Both the full and the mini card |
 | `brand` | ❌ | Auto | YAML only: the logo on the header icon, guessed from the device's manufacturer, else its integration; a logo name (`xiaomi_home`, `xiaomi_miio`, `dyson_local`, `daikin_onecta`, `midea_ac_lan`, `homekit`, `vocolinc`, `rituals`, `matter`, `melcloud`, `vicare`, `myuplink`, `panasonic`, `cozytouch`, `hitachi_yutaki`, `esphome`, `bond`, `baf`, `modern_forms`) picks one, `none` removes it |
 | `show_controls` | ❌ | `true` | Show the controls (presets, speed, modes, options) and the power button; `false` makes the card read-only (no power button on the full card nor the mini card, whose chips and measurements still open their more-info) |
-| `show_sensors` | ❌ | `true` | Show the measurement chips (temperature, humidity, PM10, outdoor temperature, power) |
+| `show_sensors` | ❌ | `true` | Show the measurement chips (temperature, humidity, PM10, VOC, NO₂, gas, outdoor temperature, power) |
 | `timers_by_state` | ❌ | `true` | Humidifier / dehumidifier: show only the timer that applies — the off timer while running, the on timer while off (`false`: both) |
 | `speed_control` | ❌ | `slider` | Purifier and fan cards only: the speed as a `slider`, or `buttons` — one per speed for a fan with 2 to 10 speeds (from its `percentage_step`), else 25 / 50 / 75 / 100 %, the speed it runs at lit (as Home Assistant 2026.12's fan speed feature) |
 | `show_alerts` | ❌ | `true` | Purifier and air conditioner cards only: show the filter alerts (the fan cards have none) |
@@ -354,6 +356,7 @@ The purifier, fan and air conditioner cards, and their mini cards, share these o
 | `language` | ❌ | Auto | Force language: `en`, `fr`, `de`, `es`, `sr`, `sr-Latn`, `it`, `nl`, `pt`, `pl`, `ro`, `da`, `sv`, `bg`, `ru`, `uk`, `hu`, `sk`, `cs`, `sl`, `lv` or `el` (auto-detects from HA settings; `pt-BR` gets European Portuguese); also on the Overview card |
 | `temperature_entity` | ❌ | — | Air conditioner and heat pump cards: a room temperature `sensor` (better placed than the unit's own probe) shown as the room temperature instead of the climate entity's `current_temperature`, on the full and mini cards. When it is unavailable, the unit's own temperature comes back. The controls stay those of the climate entity |
 | `show_device_temperature` | ❌ | `true` | With `temperature_entity`: the unit's own temperature under the sensor's (*Unit 22.4 °C*), full card only |
+| `gas_entity` | ❌ | Auto | Purifier card, full and mini: the gas level `sensor`, when the one of the device is missed or wrong |
 | `entities` | ❌ | Auto | Override the sensors and controls found on the device (see [Entity overrides](#entity-overrides)) |
 
 ### Overview
@@ -669,6 +672,7 @@ The cards find the other entities of the device by their registry translation ke
 |---|---|---|---|
 | `pm25` / `pm10` | `sensor` | Purifier | Particle density, air quality colour |
 | `voc` / `no2` | `sensor` | Purifier | Volatile organic compounds and nitrogen dioxide index (Dyson) |
+| `gas` | `sensor` | Purifier | Gas pollution level (Philips), also set by `gas_entity` |
 | `aqi` | `sensor` | Purifier | Air quality index, when there is no PM2.5 sensor. A value of 5 or less is read on the HomeKit 1–5 scale, above that as a US AQI |
 | `filter` / `filter_hours` | `sensor` | Purifier | Filter life (%) and hours of use. Dyson's HEPA (or combined) filter is used, not its carbon one |
 | `status` | `sensor` | Purifier | State shown while on (*Purifying*, *Idle*…) |

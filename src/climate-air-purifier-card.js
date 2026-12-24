@@ -179,7 +179,13 @@ class ClimateAirPurifierCard extends CaCard {
   }
 
   _roles() {
-    return ["pm25", "pm10", "voc", "no2", "aqi", "aq_level", "temperature", "humidity", "filter", "filter_hours", "filter_alert", "filter_reset", "status", "mode", "fan_speed", "favorite", "child_lock", "buzzer", "light"];
+    return ["pm25", "pm10", "voc", "no2", "gas", "aqi", "aq_level", "temperature", "humidity", "filter", "filter_hours", "filter_alert", "filter_reset", "status", "mode", "fan_speed", "favorite", "child_lock", "buzzer", "light"];
+  }
+
+  // gas_entity: the gas sensor picked in the visual editor (`entities.gas` in YAML wins).
+  _overrides() {
+    const { gas_entity: gas, entities } = this._config;
+    return { ...(gas ? { gas } : {}), ...entities };
   }
 
   _model(r) {
@@ -203,7 +209,7 @@ class ClimateAirPurifierCard extends CaCard {
     const chips = [];
     const filterChip = this._filterChip(filterState);
     if (filterChip) chips.push(filterChip);
-    if (c.show_sensors) chips.push(...this._sensorChips(ent, ["temperature", "humidity", "pm10", "voc", "no2"]));
+    if (c.show_sensors) chips.push(...this._sensorChips(ent, ["temperature", "humidity", "pm10", "voc", "no2", "gas"]));
     const aqColor = aq?.color || CA_FAN_COLOR;
     return {
       state: on ? "on" : "off",

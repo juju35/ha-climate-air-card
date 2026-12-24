@@ -224,6 +224,9 @@ export const CA_ROLES = {
     test: (st) => /^volatile_organic_compounds(_parts)?$/.test(st.attributes.device_class || ""),
   },
   no2: { domain: "sensor", id: /(nitrogen_dioxide|_no2\b|dioxyde_d?_?azote|stickstoffdioxid|dioxido_de_nitrogeno)/, test: caDc("nitrogen_dioxide") },
+  // The gas pollution level of a Philips purifier (1 and up). Its integration may leave the entity unnamed, its ID then
+  // being the device's alone (sensor.purifier): only the translation key tells it.
+  gas: { domain: "sensor", keys: ["gas_level"], id: /_(gas(_level|_index)?|(niveau_(de_)?)?gaz)$/ },
   status: { domain: "sensor", keys: ["air_purifier_status"], id: /(purifier_status|purificateur.*statut)/ },
   // The mode select of a purifier: not its detection mode, screen or oscillation select (Midea's « Detect Mode »…).
   mode: {

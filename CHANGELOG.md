@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.34.0 - 2026-12-25
+
+### Features
+- **Purifier cards — gas level** (#163): the gas pollution level of a Philips purifier (AC4221…) shows as a chip, *Gas L1*, next to the temperature and the humidity. It is found on the device, or picked with `gas_entity`, also in the visual editor.
+
+### Fixes
+- **Purifier cards**: a Philips VOC level reads *L1*, no longer *1 L* as if in litres.
+
 ## 2.33.1 - 2026-12-24
 
 ### Fixes
