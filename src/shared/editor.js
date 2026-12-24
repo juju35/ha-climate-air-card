@@ -47,7 +47,7 @@ export class CaCardEditor extends HTMLElement {
   }
 
   _helpers() {
-    return ["entity", "name", "icon", "illustration", "zoom", "language", "entities", "source", "circulation_threshold", "power_threshold", "power_entity", "power_max_age", "compressor_threshold", "outdoor_temp", "temperature_entity"];
+    return ["entity", "name", "icon", "illustration", "zoom", "language", "entities", "source", "circulation_threshold", "power_threshold", "power_entity", "power_max_age", "compressor_threshold", "outdoor_temp", "temperature_entity", "gas_entity"];
   }
 
   _schema() {
@@ -100,6 +100,8 @@ export class CaCardEditor extends HTMLElement {
       ...(CA_NO_FILTER.includes(kind)
         ? []
         : [{ name: "filter_warning", selector: { number: { min: CA_FILTER_REPLACE, max: 50, step: 1, mode: "box", unit_of_measurement: "%" } } }]),
+      // Purifier: its gas sensor, when it is not the one found on the device.
+      ...(kind === "purifier" ? [{ name: "gas_entity", selector: { entity: { domain: "sensor" } } }] : []),
       // Air conditioner and heat pump: a room sensor shown instead of the unit's own temperature.
       ...(CA_ROOM_SENSOR_KINDS.includes(kind)
         ? [

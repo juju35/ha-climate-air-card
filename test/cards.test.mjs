@@ -70,6 +70,30 @@ test("Dyson purifier: HEPA filter life, VOC and NO₂ readings", () => {
   assert.match(out, /width="22\.8"/);
 });
 
+test("Philips purifier: the gas level, found by its translation key or picked with gas_entity (#163)", () => {
+  const h = makeHass();
+  h.devices.dev_philips = { id: "dev_philips", name: "Purifier", name_by_user: null, area_id: "office", manufacturer: "Philips" };
+  const add = (id, state, attributes, translation_key) => {
+    h.states[id] = { entity_id: id, state: String(state), attributes };
+    h.entities[id] = { entity_id: id, device_id: "dev_philips", area_id: null, platform: "philips_airpurifier_coap", translation_key };
+  };
+  add("fan.philips", "on", { preset_modes: ["auto", "sleep"], preset_mode: "auto", supported_features: 56, friendly_name: "Purifier" });
+  add("sensor.philips_pm2_5", 5, { device_class: "pm25", unit_of_measurement: "µg/m³" }, "pm25");
+  // The integration leaves the gas entity unnamed: its ID is the device's alone.
+  add("sensor.philips", 1, { unit_of_measurement: "L", friendly_name: "Purifier" }, "gas_level");
+  add("sensor.philips_total_volatile_organic_compounds", 2, { unit_of_measurement: "L" }, "total_volatile_organic_compounds");
+  const card = (config = {}, lang) => html(mount(lib, "climate-air-purifier-card", { entity: "fan.philips", ...config }, lang ? { ...h, language: lang } : h));
+  // A level, not litres.
+  assert.match(card(), /data-more-info="sensor\.philips"[^>]*>.*?Gas L1</);
+  assert.match(card(), /VOC L2</);
+  assert.doesNotMatch(card({ show_sensors: false }), /Gas L1/);
+  h.states["sensor.other_gas"] = { entity_id: "sensor.other_gas", state: "3", attributes: {} };
+  assert.match(card({ gas_entity: "sensor.other_gas" }), /Gas 3</);
+  assert.match(card({ gas_entity: "sensor.other_gas", entities: { gas: "sensor.philips" } }), /Gas L1</);
+  h.states["sensor.philips"].state = "unavailable";
+  assert.doesNotMatch(card(), /Gas L/);
+});
+
 test("fan: speed, oscillation, natural wind and options", () => {
   const h = makeHass();
   const el = mount(lib, "climate-air-fan-card", { entity: "fan.bedroom_fan_fan" }, h);

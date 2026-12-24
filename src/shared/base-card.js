@@ -242,12 +242,17 @@ export class CaCard extends CaElement {
     return [];
   }
 
+  // The entities set by hand, by role, before those found on the device.
+  _overrides() {
+    return this._config.entities || {};
+  }
+
   _resolve() {
     const hass = this._hass;
     const id = this._entity();
     const deviceId = caDeviceOf(hass, id);
     const list = caDeviceEntities(hass, deviceId).filter((e) => e.entity_id !== id);
-    const over = this._config.entities || {};
+    const over = this._overrides();
     const ent = { main: id };
     // No role takes the card's own kind of entity (the humidifier's `speed_fan` is a fan of its device), so the
     // memoized whole-device lookup resolves the same as `list`.
@@ -292,6 +297,13 @@ export class CaCard extends CaElement {
     if (!Number.isFinite(v)) return this._fmtState(id);
     const unit = st.attributes.unit_of_measurement || "";
     return `${caFmtNum(this._intlLang(), v, 1, minDigits)}${unit ? (unit === "%" ? " %" : ` ${unit}`) : ""}`;
+  }
+
+  // A pollution level: Philips gives its gas and VOC levels the unit "L", for level and not litres ("L1", as on the device).
+  _fmtLevel(id) {
+    const st = this._st(id);
+    const level = /^(l|level)$/i.test(st?.attributes.unit_of_measurement || "") && this._num(id) != null;
+    return level ? `L${caFmtNum(this._intlLang(), this._num(id), 0)}` : this._fmtSensor(id);
   }
 
   // An entity's name without the device name in front ("Air conditioner Anion" → "Anion").
@@ -477,6 +489,7 @@ export class CaCard extends CaElement {
       pm10: "mdi:blur",
       voc: "mdi:molecule",
       no2: "mdi:molecule",
+      gas: "mdi:molecule",
       co2: "mdi:molecule-co2",
       airflow: "mdi:weather-windy",
       outdoor_temp: "mdi:home-thermometer-outline",
@@ -484,14 +497,14 @@ export class CaCard extends CaElement {
     };
     const out = [];
     for (const role of roles) {
-      const v = this._fmtSensor(ent[role]);
+      const v = role === "voc" || role === "gas" ? this._fmtLevel(ent[role]) : this._fmtSensor(ent[role]);
       if (v == null) continue;
       const prefix =
         role === "pm10"
           ? "PM10 "
           : role === "outdoor_temp"
             ? `${this._t("outdoor")} `
-            : role === "voc" || role === "no2" || role === "co2"
+            : ["voc", "no2", "gas", "co2"].includes(role)
               ? `${this._t(role)} `
               : "";
       out.push(this._chip(icons[role], `${prefix}${v}`, "", this._label(ent[role]), ent[role]));
