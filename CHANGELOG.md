@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.33.0 - 2026-12-24
 
 ### Features
 - **Air conditioner and heat pump mini cards — every measurement readable on a phone**: with five buttons at their right, the target and the outdoor temperature were cut on a phone. With the classic header (`illustration: false`), the power button moves to the header, as on the full card; and with either header the other buttons stay next to the measurements while these fit whole, else they move under them. On the narrowest cards (6 columns of a Sections view) nothing changes.
