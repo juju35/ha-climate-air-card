@@ -876,6 +876,17 @@ test("overview: only the devices on or needing attention, grouped by type", () =
   assert.deepEqual([...body.matchAll(/class="group">.*?<span>([^<]+)</g)].map((m) => m[1]), ["Heat pumps", "Air conditioners", "Air purifiers", "Humidity", "Ventilation", "Fans"]);
 });
 
+test("overview: the banner follows a switch between light and dark, with no state change", () => {
+  const h = { ...makeHass(), themes: { darkMode: false } };
+  const { el } = overview({}, h);
+  const night = () => /class="banner ov-banner[^"]* night/.test(el.shadowRoot.innerHTML + part(el, ".head").innerHTML);
+  assert.equal(night(), false);
+  el.hass = { ...h, themes: { darkMode: true } };
+  assert.equal(night(), true);
+  el.hass = { ...h, themes: { darkMode: false } };
+  assert.equal(night(), false);
+});
+
 test("overview: the detail button shows every device; zoom: false always does", () => {
   const { el } = overview();
   el._onClick({ composedPath: () => [{ dataset: { action: "zoom" } }], detail: 1 });

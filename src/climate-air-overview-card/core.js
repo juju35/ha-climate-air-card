@@ -332,7 +332,7 @@ export class ClimateAirOverviewCard extends CaElement {
     // Home Assistant replaces a `states[id]` object whenever the entity changes, and the registry objects when the
     // registry does: comparing those references covers everything the tiles show, with nothing serialized.
     const h = this._hass;
-    const sig = [this._lang(), this._open, this._zoomed, c, h.entities, h.devices, h.areas, h.config, ...all.flatMap((x) => [x.id, ...x.sts])];
+    const sig = [this._lang(), this._open, this._zoomed, h.themes?.darkMode, c, h.entities, h.devices, h.areas, h.config, ...all.flatMap((x) => [x.id, ...x.sts])];
     if (this._sig && sig.length === this._sig.length && sig.every((v, i) => v === this._sig[i])) return;
     this._sig = sig;
     const focus = caFocusKey(this.shadowRoot.activeElement);
