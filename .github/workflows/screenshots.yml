@@ -71,11 +71,18 @@ jobs:
       - run: npm run build
       - name: Render screenshots
         run: |
-          set -o pipefail
-          npm run screenshots 2>&1 | tee /tmp/screenshots.log || {
-            echo "::error::screenshots failed: $(tail -c 1200 /tmp/screenshots.log | tr -d '\r' | tr '\n' ' ')"
-            exit 1
+          # One process per CPU, each with its share of the captures (scripts/screenshots/shard.mjs)
+          render() {
+            log="/tmp/screenshots-$1.log"
+            SHARD="$1/$SHARDS" npm run screenshots > "$log" 2>&1 && status=0 || status=1
+            cat "$log"
+            [ "$status" = 0 ] || echo "::error::screenshots failed: $(tail -c 1200 "$log" | tr -d '\r' | tr '\n' ' ')"
+            return "$status"
           }
+          export -f render
+          SHARDS=$(nproc)
+          export SHARDS
+          seq "$SHARDS" | xargs -P "$SHARDS" -I{} bash -c 'render {}'
       # This job runs the pull request's code and its packages: it gets no token, and only hands its pictures over.
       - name: Look for refreshed screenshots
         id: refreshed
