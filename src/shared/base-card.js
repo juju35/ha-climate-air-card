@@ -118,7 +118,18 @@ export class CaElement extends HTMLElement {
     if (ev?.detail === 0) this._pointer = false;
   }
 
+  // A pill on a line of its own leaves it for a moment to be measured: the card keeps the height it had before the
+  // drawing meanwhile, or a page scrolled to its end would move up.
   _fitPills() {
+    const { style } = this;
+    if (style) style.minHeight = `${this._fitHeight || 0}px`;
+    this._measurePills();
+    if (!style) return;
+    style.minHeight = "";
+    this._fitHeight = this.offsetHeight;
+  }
+
+  _measurePills() {
     caFitPills(this.shadowRoot);
     // A new <ha-card> (first render) shows its content once Home Assistant has rendered it, a microtask later: the
     // pill measured before is measured again then, before the frame is painted.
