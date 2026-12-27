@@ -8,6 +8,7 @@ import * as mdi from "@mdi/js";
 import { chromium } from "playwright";
 import { seekAnimations } from "./frames.mjs";
 import { writeBufferIfChanged, writeIfChanged } from "./write-if-changed.mjs";
+import { mine } from "./shard.mjs";
 
 export const root = fileURLToPath(new URL("../..", import.meta.url));
 const cardJs = readFileSync(`${root}dist/ha-climate-air-card.js`, "utf8");
@@ -135,7 +136,7 @@ export const shoot = async ({ prefix, tag, shots, setup, icons = [] }) => {
   const iconMap = iconsFor(icons);
   const browser = await launch();
   const tmp = mkdtempSync(join(tmpdir(), "ca-shots-"));
-  for (const s of shots) {
+  for (const s of shots.filter(mine)) {
     const page = await openCard(browser, { tag, label: `${prefix}-${s.file}`, s, iconMap, setup });
     await page.waitForTimeout(400);
     // Every animation (in the shadow roots too) paused at its start: the same shot is the same pixels on every run.
@@ -160,6 +161,7 @@ export const shoot = async ({ prefix, tag, shots, setup, icons = [] }) => {
 // animation, in the cards' shadow roots too, is paused and stepped frame by frame (seekAnimations), so the GIF is
 // identical whatever the machine's speed.
 export const animate = async ({ file, tag, setup, theme = "light", icons = [], fps = 20, seconds = 3 }) => {
+  if (!mine()) return;
   const iconMap = iconsFor(icons);
   const browser = await launch();
   const page = await openCard(browser, { tag, label: file, s: { file, theme }, iconMap, setup });
