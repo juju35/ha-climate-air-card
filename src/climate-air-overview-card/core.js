@@ -403,24 +403,25 @@ export class ClimateAirOverviewCard extends CaElement {
     let scene = "";
     let width = 0;
     let cls = "";
+    const room = caRoomBehind(this._config, indoor.length || !live.length ? "" : "heatpump");
     if (!indoor.length && live.length) {
       const hp = pick(live)[0];
-      scene = caBannerScene("heatpump", hp.variant, hp.art, night, `${this._uid}hp`);
+      scene = caBannerScene("heatpump", hp.variant, hp.art, night, `${this._uid}hp`, !!room);
       width = 200;
-      cls = " k-heatpump-banner";
+      if (!room) cls = " k-heatpump-banner";
     } else if (indoor.length) {
-      ({ scene, width } = this._room(indoor, night));
+      ({ scene, width } = this._room(indoor, night, !!room));
     }
     const wall = cls ? "" : `--ca-wall:${CA_OV_WALL[night ? 1 : 0]};--ca-wall-fill:${CA_OV_WALL[night ? 1 : 0]};`;
     return (
       `<div class="banner ov-banner${cls}${night ? " night" : ""}" style="${wall}--bw:${width}px">` +
-      `${scene}<div class="ground"></div><div class="bhead">${head}</div>${zoom}</div>`
+      `${room ? roomBackdrop(room, night, [456 - width / 2, 42, width / 2, 46]) : ""}${scene}<div class="ground${room ? " bare" : ""}"></div><div class="bhead">${head}</div>${zoom}</div>`
     );
   }
 
   // The overview's room: the window on the left, then the floor devices side by side (at most three, smaller under a
   // wall air conditioner), the wall unit high on the wall above them.
-  _room(devices, night) {
+  _room(devices, night, inRoom = false) {
     const isWall = (x) => x.kind === "aircon" && (x.variant || "split") === "split";
     const wallUnit = devices.find(isWall);
     const floor = devices.filter((x) => !isWall(x)).slice(0, 3);
@@ -444,7 +445,7 @@ export class ClimateAirOverviewCard extends CaElement {
       .join("");
     const scene =
       `<svg class="bscene" viewBox="0 0 ${width} 80" preserveAspectRatio="xMaxYMax meet" aria-hidden="true" focusable="false">` +
-      `<rect class="b-wall" width="${width}" height="80"/>${win}${fx}${plugs}${devs}</svg>`;
+      `${inRoom ? "" : `<rect class="b-wall" width="${width}" height="80"/>${win}`}${fx}${plugs}${devs}</svg>`;
     return { scene, width };
   }
 

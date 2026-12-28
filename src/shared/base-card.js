@@ -15,8 +15,9 @@ import { CA_FAN_PRESET, CA_FAN_SET_SPEED, CA_TEMP_DEBOUNCE, caAreaName, caChipKe
 import { CA_KIND_ICONS, caSwitchInfo } from "./climate-cards.js";
 import { CA_FILTER_WARNING, CA_RESET_ARM, caBar, caFilterLevel, caLine, caPill } from "./mini-cards.js";
 import { CA_ART, caPicture, caVariant } from "./illustrations.js";
-import { CA_BANNER_WALL, caBannerScene, caBrand, caBrandBadge, caIsNight } from "./illustrated-header.js";
+import { CA_BANNER_WALL, caBannerScene, caBrand, caBrandBadge, caIsNight, caRoomBehind } from "./illustrated-header.js";
 import { CA_STYLES } from "./styles.js";
+import { fitRoom, roomBackdrop } from "./room-scene.js";
 
 export let caUidSeq = 0;
 
@@ -60,6 +61,7 @@ export const caFitPills = (root) => {
     const out = box && (r.top < box.top - 0.5 || r.bottom > floor + 0.5);
     if (out || width > avail + 0.01) pill.classList.add("dot-only");
   }
+  fitRoom(root);
 };
 
 export class CaElement extends HTMLElement {
@@ -453,11 +455,12 @@ export class CaCard extends CaElement {
     const kind = this.constructor.kind;
     this._uid ??= ++caUidSeq;
     const night = caIsNight(this._hass, this._config);
+    const room = caRoomBehind(this._config, kind);
     const wall = CA_BANNER_WALL[kind]?.[night ? 1 : 0];
-    const cls = ["banner", `k-${kind}-banner`, night ? "night" : "", m.running ? "running" : ""].filter(Boolean).join(" ");
+    const cls = ["banner", room ? "in-room" : `k-${kind}-banner`, night ? "night" : "", m.running ? "running" : ""].filter(Boolean).join(" ");
     return (
       `<div class="${cls}"${wall ? ` style="--ca-wall:${wall};--ca-wall-fill:${wall}"` : ""}>` +
-      `${caBannerScene(kind, m.variant, m, night, this._uid)}<div class="ground"></div>` +
+      `${room ? roomBackdrop(room, night, [410, 42, 56, 46]) : ""}${caBannerScene(kind, m.variant, m, night, this._uid, !!room)}<div class="ground${room ? " bare" : ""}"></div>` +
       `<div class="bhead">${m.badge}${this._titles(m, sub)}</div>` +
       `${this._zoomButton()}</div>`
     );

@@ -13,6 +13,8 @@ import "./heat-pumps.js";
 import "./humidifiers.js";
 import "./mini-cards.js";
 import "./illustrations.js";
+import "./room-furniture.js";
+import "./room-scene.js";
 import "./illustrated-header.js";
 import "./styles.js";
 import "./editor.js";

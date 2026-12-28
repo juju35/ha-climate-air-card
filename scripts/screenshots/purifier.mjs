@@ -23,6 +23,14 @@ await shoot({
   setup: (s, lang) => ({ hass: mockHass(lang), config: { entity, ...(s.illustration ? { illustration: s.illustration } : {}) } }),
 });
 
+// Another room behind the device. Captures: purifier-room (and its -dark twin).
+await shoot({
+  prefix: "purifier",
+  tag: "climate-air-purifier-mini-card",
+  shots: pair("room"),
+  setup: (_s, lang) => ({ hass: mockHass(lang), config: { entity: "fan.bedroom_purifier", room_type: "bedroom" } }),
+});
+
 // SwitchBot: the Air Purifier Table (picked from its model) and the Air Purifier (mini card).
 // Captures: purifier-switchbot-card, purifier-switchbot-mini (and their -dark twins).
 await shoot({

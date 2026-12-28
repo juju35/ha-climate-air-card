@@ -342,3 +342,15 @@ test("illustrated banner: night from the dark theme alone, forced by illustratio
   const off = mount(lib, "climate-air-fan-card", { entity: "fan.office_fan_fan" }, makeHass()).shadowRoot.innerHTML;
   assert.match(off, /--ca-badge:var\(--disabled-text-color/);
 });
+
+test("room_type: another room behind the device, a heat pump stays outdoors but on a plain wall", () => {
+  const html = (tag, config) => mount(lib, tag, config, makeHass()).shadowRoot.innerHTML;
+  const purifier = { entity: "fan.living_room_purifier_air_purifier" };
+  assert.doesNotMatch(html("climate-air-purifier-card", purifier), /<svg class="room-backdrop"/);
+  assert.match(html("climate-air-purifier-card", { ...purifier, room_type: "bedroom" }), /class="banner in-room[\s\S]*<svg class="room-furniture"/);
+  const overview = mount(lib, "climate-air-overview-card", { room_type: "bedroom" }, makeHass());
+  assert.match(overview.shadowRoot.querySelector("ha-card").querySelector(".head").innerHTML, /<svg class="room-furniture"/);
+  const pump = { entity: "climate.heat_pump" };
+  assert.doesNotMatch(html("climate-air-heatpump-card", { ...pump, room_type: "bedroom" }), /<svg class="room-backdrop"/);
+  assert.match(html("climate-air-heatpump-card", { ...pump, room_type: "none" }), /<svg class="room-backdrop"/);
+});
