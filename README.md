@@ -676,7 +676,7 @@ The cards find the other entities of the device by their registry translation ke
 | `voc` / `no2` | `sensor` | Purifier | Volatile organic compounds and nitrogen dioxide index (Dyson) |
 | `gas` | `sensor` | Purifier | Gas pollution level (Philips), also set by `gas_entity` |
 | `aqi` | `sensor` | Purifier | Air quality index, when there is no PM2.5 sensor. A value of 5 or less is read on the HomeKit 1–5 scale, above that as a US AQI |
-| `filter` / `filter_hours` | `sensor` | Purifier | Filter life (%) and hours of use. Dyson's HEPA (or combined) filter is used, not its carbon one |
+| `filter` / `filter_hours` | `sensor` | Purifier, air conditioner | Filter life (%) and hours of use. A `filter` sensor in hours or days (LG's *Filter remaining*) shows the time left, *714 h left*, without the `filter_warning` threshold: the alert comes once nothing is left. Dyson's HEPA (or combined) filter is used, not its carbon one |
 | `status` | `sensor` | Purifier | State shown while on (*Purifying*, *Idle*…) |
 | `mode` | `select` | Purifier | Mode buttons, when the fan entity has no presets |
 | `favorite` | `number` | Purifier | Favorite level |

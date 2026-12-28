@@ -286,8 +286,7 @@ export class ClimateAirOverviewCard extends CaElement {
     // A worn filter (its life at the warning threshold or below) or a dirty one (the dirty-filter sensor on): the tile
     // is flagged, red once the filter is to replace.
     if (kind !== "fan" && !item.alert && this._config.show_alerts !== false) {
-      const filter = caNum(roleSt("filter"));
-      let level = caFilterLevel(filter, this._config.filter_warning);
+      let level = caFilterWear(caFilterLife(roleSt("filter")), this._config.filter_warning);
       if (!level && roleSt("filter_alert")?.state === "on") level = "dirty";
       if (level) {
         item.alert = this._t(level === "soon" ? "filter_soon" : level === "replace" ? "filter_low" : "filter_dirty");

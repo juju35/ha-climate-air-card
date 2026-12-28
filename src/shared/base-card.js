@@ -13,7 +13,7 @@ import { caEsc, caFmtNum, caIntlLang, caLang, caNum, caT, caUnavailable, caValue
 import { CA_IDLE, CA_PRESET_ICON } from "./colors.js";
 import { CA_FAN_PRESET, CA_FAN_SET_SPEED, CA_TEMP_DEBOUNCE, caAreaName, caChipKey, caDeviceEntities, caDeviceName, caDeviceOf, caFindEntities, caFindKey, caFocusKey, caMoreAttrs, caMoreInfo, caName, caPatchAround, caRestoreFocus, caRoleOf, caTempData, caWrite } from "./device-discovery.js";
 import { CA_KIND_ICONS, caSwitchInfo } from "./climate-cards.js";
-import { CA_FILTER_WARNING, CA_RESET_ARM, caBar, caFilterLevel, caLine, caPill } from "./mini-cards.js";
+import { CA_FILTER_WARNING, CA_RESET_ARM, caBar, caFilterLife, caFilterWear, caLine, caPill } from "./mini-cards.js";
 import { CA_ART, caPicture, caVariant } from "./illustrations.js";
 import { CA_BANNER_WALL, caBannerScene, caBrand, caBrandBadge, caIsNight, caRoomBehind } from "./illustrated-header.js";
 import { CA_STYLES } from "./styles.js";
@@ -563,18 +563,21 @@ export class CaCard extends CaElement {
   }
 
   // ── Filter ──
-  // The filter of the device: its life (%, `filter`), its hours of use, and its wear `level` — "replace", "soon" (see
+  // The filter of the device: its life (`filter`, in % or the time `left`), its hours of use, and its wear `level` — "replace", "soon" (see
   // caFilterLevel) or "dirty" (a dirty-filter binary sensor on, an air conditioner's "full dust"). `entity` is what its
   // chip opens. `known`: the device reports its filter one way or the other.
   _filterState(ent) {
-    const pct = this._num(ent.filter);
-    let level = caFilterLevel(pct, this._config.filter_warning);
+    const life = caFilterLife(this._st(ent.filter));
+    const { pct } = life;
+    let level = caFilterWear(life, this._config.filter_warning);
     if (!level && this._val(ent.filter_alert) === "on") level = "dirty";
     const entity = level === "dirty" ? ent.filter_alert : ent.filter || ent.filter_alert;
-    const hours = this._num(ent.filter_hours);
+    const left = life.left == null ? null : this._t("filter_left", { v: this._fmtSensor(ent.filter) });
+    // The same sensor in both roles: its hours are those left, not those of use.
+    const hours = left && ent.filter_hours === ent.filter ? null : this._num(ent.filter_hours);
     // Its hours of use alone (SwitchBot's « Filter usage ») still tell the filter is followed.
     const sensor = this._avail(ent.filter_alert);
-    return { pct, level, hours, sensor, entity: entity || (hours != null ? ent.filter_hours : undefined), known: pct != null || sensor || hours != null };
+    return { pct, left, level, hours, sensor, entity: entity || (hours != null ? ent.filter_hours : undefined), known: pct != null || !!left || sensor || hours != null };
   }
 
   _filterText(f) {
@@ -595,11 +598,12 @@ export class CaCard extends CaElement {
     if (!this._config.show_filter || !f.known) return "";
     const cls = f.level === "replace" ? " low" : f.level ? " soon" : "";
     const hours = f.hours != null ? ` · ${this._t("hours", { n: caFmtNum(this._intlLang(), f.hours, 0) })}` : "";
-    const title = caEsc(`${this._t("filter")}${this._t("colon")}${this._filterText(f)}${hours}`);
+    const title = caEsc(`${this._t("filter")}${this._t("colon")}${(!f.level && f.left) || this._filterText(f)}${hours}`);
     const more = f.entity ? ` data-more-info="${caEsc(f.entity)}" role="button" tabindex="0"` : "";
     if (f.pct != null) return `<div class="filter${cls}" title="${title}"${more}>${caBar(f.pct, `${Math.round(f.pct)} %`, "mdi:air-filter")}</div>`;
     // No life figure: the state alone ("Filter OK"), left to the alert chip once dirty; only its hours of use: those.
     if (f.level && this._config.show_alerts) return "";
+    if (!f.level && f.left) return `<div class="filter" title="${title}"${more}>${caLine("mdi:air-filter", `${this._t("filter")}${this._t("colon")}${f.left}`)}</div>`;
     if (!f.level && f.hours != null && !f.sensor)
       return `<div class="filter" title="${title}"${more}>${caLine("mdi:air-filter", `${this._t("filter")}${this._t("colon")}${this._t("hours", { n: caFmtNum(this._intlLang(), f.hours, 0) })}`)}</div>`;
     return `<div class="filter${cls}" title="${title}"${more}>${caLine("mdi:air-filter", this._filterText(f))}</div>`;

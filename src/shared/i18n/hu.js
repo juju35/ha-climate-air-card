@@ -94,6 +94,7 @@ export default {
     filter_dirty: "Szűrőtisztítás",
     filter_soon: "Hamarosan cserélje a szűrőt",
     filter_ok: "Szűrő rendben",
+    filter_left: "még {v}",
     maintenance_in: "Karbantartás {n} nap múlva",
     maintenance_due: "Karbantartás esedékes",
     filter_reset: "Szűrő visszaállítása",

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.35.1 - 2026-12-28
+
+### Fixes
+- **Filter life given in hours**: a filter sensor that counts the time left, like the one of LG air conditioners, shows *714 h left*, no longer *714 %*. The replacement alert then comes once nothing is left, on the overview too, instead of reading the hours as a percentage (#167).
+
 ## 2.35.0 - 2026-12-28
 
 ### Features

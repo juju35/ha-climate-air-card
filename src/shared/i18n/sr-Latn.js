@@ -94,6 +94,7 @@ export default {
     filter_dirty: "Očistite filter",
     filter_soon: "Uskoro zamenite filter",
     filter_ok: "Filter u redu",
+    filter_left: "preostalo {v}",
     maintenance_in: "Održavanje za {n} d",
     maintenance_due: "Potrebno održavanje",
     filter_reset: "Resetuj filter",

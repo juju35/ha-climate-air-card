@@ -94,6 +94,7 @@ export default {
     filter_dirty: "Clean the filter",
     filter_soon: "Replace the filter soon",
     filter_ok: "Filter OK",
+    filter_left: "{v} left",
     maintenance_in: "Maintenance in {n} d",
     maintenance_due: "Maintenance due",
     filter_reset: "Reset filter",
