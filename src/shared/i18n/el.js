@@ -94,6 +94,7 @@ export default {
     filter_dirty: "Καθαρίστε το φίλτρο",
     filter_soon: "Αλλάξτε σύντομα το φίλτρο",
     filter_ok: "Φίλτρο εντάξει",
+    filter_left: "απομένουν {v}",
     maintenance_in: "Συντήρηση σε {n} ημ.",
     maintenance_due: "Απαιτείται συντήρηση",
     filter_reset: "Επαναφορά φίλτρου",

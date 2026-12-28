@@ -94,6 +94,7 @@ export default {
     filter_dirty: "Rengör filtret",
     filter_soon: "Byt filtret snart",
     filter_ok: "Filter OK",
+    filter_left: "{v} kvar",
     maintenance_in: "Underhåll om {n} d",
     maintenance_due: "Underhåll krävs",
     filter_reset: "Återställ filter",

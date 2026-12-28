@@ -32,6 +32,32 @@ test("purifier: air quality, filter, presets and options", () => {
   assert.match(html(fav), /data-number="number\.living_room_purifier_favorite_fan_level"/);
 });
 
+test("a filter life given as a time left is no percentage (#167)", () => {
+  const id = "sensor.lg_ac_filter_remaining";
+  const hours = (state, unit = "h", lang = "en") => {
+    const h = makeHass(lang);
+    h.states[id] = { entity_id: id, state, attributes: { friendly_name: "A/C Filter remaining", unit_of_measurement: unit } };
+    return h;
+  };
+  const config = { entity: "climate.air_conditioner", show_filter: true, entities: { filter: id, filter_hours: id } };
+  const out = html(mount(lib, "climate-air-aircon-card", config, hours("714")));
+  assert.match(out, /Filter: 714 h left/);
+  assert.doesNotMatch(out, /714 %|714 h</);
+  // 8 hours are not 8 %: no alert before nothing is left.
+  const few = html(mount(lib, "climate-air-aircon-card", config, hours("8")));
+  assert.match(few, /Filter: 8 h left/);
+  assert.doesNotMatch(few, /Replace the filter/);
+  assert.match(html(mount(lib, "climate-air-aircon-card", config, hours("0"))), /chip alert[^>]*>.*Replace the filter/);
+  // In its own language, in days, and next to hours of use.
+  const days = html(mount(lib, "climate-air-aircon-mini-card", config, hours("30", "d", "fr")));
+  assert.match(days, /reste 30 d/);
+  // A percentage, or a figure without a unit, is read as before.
+  for (const unit of ["%", ""]) assert.match(html(mount(lib, "climate-air-aircon-card", config, hours("15", unit))), /15 %/);
+  assert.equal(lib.caFilterWear(lib.caFilterLife({ state: "8", attributes: { unit_of_measurement: "h" } }), 20), null);
+  assert.equal(lib.caFilterWear(lib.caFilterLife({ state: "8", attributes: { unit_of_measurement: "%" } }), 20), "replace");
+  assert.equal(lib.caFilterWear(lib.caFilterLife({ state: "unavailable", attributes: { unit_of_measurement: "h" } }), 20), null);
+});
+
 test("purifier: a worn filter is flagged, and its mode select replaces presets", () => {
   const el = mount(lib, "climate-air-purifier-card", { entity: "fan.bedroom_purifier" }, makeHass("fr"));
   const out = html(el);

@@ -94,6 +94,7 @@ export default {
     filter_dirty: "Curățați filtrul",
     filter_soon: "Înlocuiți filtrul în curând",
     filter_ok: "Filtru OK",
+    filter_left: "rămân {v}",
     maintenance_in: "Întreținere în {n} z",
     maintenance_due: "Întreținere necesară",
     filter_reset: "Resetați filtrul",

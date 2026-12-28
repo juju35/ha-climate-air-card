@@ -152,6 +152,17 @@ export function caFilterLevel(pct, warning) {
   return pct <= Math.max(warn, CA_FILTER_REPLACE) ? "soon" : null;
 }
 
+// The life a filter sensor gives: a share (`pct`), or what is left before it is to change (`left`: the hours of LG's
+// « Filter remaining »). A time is no share: how long a new filter lasts is not known (#167).
+export function caFilterLife(st) {
+  const value = caNum(st);
+  const unit = st?.attributes?.unit_of_measurement;
+  const time = st?.attributes?.device_class === "duration" || (!!unit && unit !== "%");
+  return { pct: time ? null : value, left: time ? value : null };
+}
+// Its wear (see caFilterLevel): with a time left, only once none is.
+export const caFilterWear = ({ pct, left }, warning) => (left == null ? caFilterLevel(pct, warning) : left <= 0 ? "replace" : null);
+
 // `more`: the attributes that make the line open the graph of its entity (caMoreAttrs).
 export const caLine = (icon, text, more = "") => `<div class="line"${more}><ha-icon icon="${icon}"></ha-icon><span>${caEsc(text)}</span></div>`;
 // A line of several figures (« Flow 24.2 °C · Return 22.2 °C · ΔT 2 »): it wraps between the figures instead of

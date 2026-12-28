@@ -94,6 +94,7 @@ export default {
     filter_dirty: "Vyčistěte filtr",
     filter_soon: "Brzy vyměňte filtr",
     filter_ok: "Filtr v pořádku",
+    filter_left: "zbývá {v}",
     maintenance_in: "Údržba za {n} d",
     maintenance_due: "Nutná údržba",
     filter_reset: "Resetovat filtr",

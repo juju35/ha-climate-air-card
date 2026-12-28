@@ -94,6 +94,7 @@ export default {
     filter_dirty: "Очистите фильтр",
     filter_soon: "Скоро замените фильтр",
     filter_ok: "Фильтр в норме",
+    filter_left: "осталось {v}",
     maintenance_in: "Обслуживание через {n} дн.",
     maintenance_due: "Требуется обслуживание",
     filter_reset: "Сбросить фильтр",

@@ -94,6 +94,7 @@ export default {
     filter_dirty: "Filtre à nettoyer",
     filter_soon: "Filtre à changer bientôt",
     filter_ok: "Filtre OK",
+    filter_left: "reste {v}",
     maintenance_in: "Entretien dans {n} j",
     maintenance_due: "Entretien à faire",
     filter_reset: "Réinitialiser le filtre",
