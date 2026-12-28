@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.35.0 - 2026-12-28
+
+### Features
+- **`room_type`**, on every card: choose the room behind the devices of the illustrated header, in YAML or in the visual editor: `none` for a plain wall, or one of 26 rooms (living room, bedroom, kitchen, bathroom…) with its walls, its floor and its furniture. Without it, nothing changes.
+
+
 ## 2.34.1 - 2026-12-27
 
 ### Fixes

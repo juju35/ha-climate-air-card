@@ -11,6 +11,7 @@ import { caDeviceOf } from "./device-discovery.js";
 import { CA_ART } from "./illustrations.js";
 import { caIsDehumidifier } from "./humidifiers.js";
 import { caIrBlasterArt, caPlugArt } from "./plug-ir.js";
+import { ROOM_STYLE, roomTypeOf } from "./room-scene.js";
 
 // The brand logos, by slug (images/badge/<slug>.png). The build lists the slugs here (`slug: true`) and writes each
 // logo to its own file next to the bundle, ha-climate-air-card.brand.<slug>.js (scripts/build.mjs): the first card
@@ -179,18 +180,21 @@ export const caF = (n) => +n.toFixed(1);
 
 // The room behind the device (200 × 80, the device at x ≈ 122–198): the wall and its window, and the effects of the
 // running device around it (drawn only while it runs, animated by CA_BANNER_STYLES).
-export function caBannerRoom(kind, variant, n, p) {
+// `inRoom`: these effects alone, another room being drawn behind (`room_type`).
+export function caBannerRoom(kind, variant, n, p, inRoom = false) {
   if (kind === "heatpump") {
     const sky = n
       ? `<g class="b-star">${[[96, 10], [110, 22], [74, 16], [120, 6], [88, 30]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r=".7"/>`).join("")}</g><path class="b-moon" d="M106 8a6 6 0 1 0 5.2 9 4.8 4.8 0 1 1-5.2-9Z"/>`
       : '<circle class="b-sun" cx="106" cy="14" r="6"/><path class="b-cloud" d="M64 22a4 4 0 0 1 6-3.4 5 5 0 0 1 9.4 1.4 3 3 0 0 1 .6 6H66a3 3 0 0 1-2-4Z"/>';
     const bricks = Array.from({ length: 8 }, (_, i) => `M128 ${i * 10 + 6}H200`).join("");
     const exhaust = [38, 50].map((y, i) => `<path class="bz b${i}" d="M${caF(p.x - 2)} ${y} q-8 -4 -16 0"/>`).join("");
+    if (inRoom) return `<g class="bfx exhaust">${exhaust}</g>`;
     return (
       `${sky}<rect class="b-facade" x="128" y="0" width="72" height="80"/><path class="b-joint" d="${bricks}"/>` +
       `<path class="b-hill" d="M0 80C40 72 90 70 132 72V80Z"/><g class="bfx exhaust">${exhaust}</g>`
     );
   }
+  if (inRoom) return `<g class="bfx">${caBannerFx(kind, variant, p)}</g>`;
   const sunny = kind === "aircon" || kind === "fan";
   const win =
     `<rect class="b-win${sunny ? " sunny" : ""}" x="88" y="12" width="30" height="34" rx="1.5"/>` +
@@ -243,7 +247,7 @@ export function caBannerFx(kind, variant, p, dustX = 92) {
 
 // The banner's picture: the room and, in front of it, the card's illustration of the device (same drawing, classes
 // and animations as the classic header's picture), cropped to the device. `uid` keeps the SVG ids of each card apart.
-export function caBannerScene(kind, variant, s, n, uid) {
+export function caBannerScene(kind, variant, s, n, uid, inRoom = false) {
   const art = CA_ART[kind];
   if (!art) return "";
   const p = caBannerPlace(kind, variant);
@@ -252,7 +256,7 @@ export function caBannerScene(kind, variant, s, n, uid) {
   const plug = s.plug && !p.hang ? caPlugArt(187, p.x + p.w / 2, s.plugOn) : "";
   return (
     `<svg class="bscene" viewBox="0 0 200 80" preserveAspectRatio="xMaxYMax meet" aria-hidden="true" focusable="false">` +
-    `${caBannerRoom(kind, variant, n, p)}${blaster}${plug}${caBannerDevice(kind, variant, s, p, uid)}</svg>`
+    `${caBannerRoom(kind, variant, n, p, inRoom)}${blaster}${plug}${caBannerDevice(kind, variant, s, p, uid)}</svg>`
   );
 }
 
@@ -276,7 +280,14 @@ export const CA_BANNER_WALL = {
   ventilation: ["#eef3f7", "#232b33"],
 };
 
-export const CA_BANNER_STYLES = `
+/** The room asked for (`room_type`) behind a device: a heat pump stays outdoors, but on a plain wall. */
+export const caRoomBehind = (config, kind) => {
+  const room = roomTypeOf(config);
+  return room === "none" || kind !== "heatpump" ? room : null;
+};
+
+export const CA_BANNER_STYLES = `${ROOM_STYLE}
+  .banner .ground.bare { background: none; box-shadow: none; }
   .banner { position: relative; overflow: hidden; height: 90px; flex: none; margin: -12px -12px 0; color: #10283f;
             border-radius: var(--ha-card-border-radius, 12px) var(--ha-card-border-radius, 12px) 0 0;
             background: var(--ca-wall, linear-gradient(90deg, #f3f9ff 0%, #e2f0fc 38%, #c4e1f7 100%)); }

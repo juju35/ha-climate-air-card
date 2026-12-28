@@ -9,6 +9,7 @@ import { CA_HP_GROUND_TYPES, CA_HP_SOURCES, CA_HP_WATER_TYPES, caHeatPumpZones }
 import { CA_FILTER_REPLACE, CA_FILTER_WARNING } from "./mini-cards.js";
 import { CA_ART } from "./illustrations.js";
 import { caIsPlug } from "./plug-ir.js";
+import { ROOM_TYPES } from "./room-scene.js";
 
 // The cards whose room temperature can come from a sensor of its own (temperature_entity).
 export const CA_ROOM_SENSOR_KINDS = ["aircon", "heatpump"];
@@ -37,7 +38,7 @@ export class CaCardEditor extends HTMLElement {
       show_sensors: true,
       // The fan and heat pump cards show no filter alert: no toggle for them.
       ...(CA_NO_FILTER.includes(this.constructor.kind) ? {} : { show_alerts: true, show_filter: true, filter_warning: CA_FILTER_WARNING }),
-      ...(CA_ART[this.constructor.kind] ? { illustration: "auto", illustration_theme: "auto" } : {}),
+      ...(CA_ART[this.constructor.kind] ? { illustration: "auto", illustration_theme: "auto", room_type: "default" } : {}),
       // Heat pump: the defaults caCleanConfig drops, so the YAML only carries a source once it differs from air.
       ...(this.constructor.kind === "heatpump" ? { source: "air", ground_type: "collector", water_type: "well" } : {}),
       ...(CA_ROOM_SENSOR_KINDS.includes(this.constructor.kind) ? { show_device_temperature: true } : {}),
@@ -75,6 +76,7 @@ export class CaCardEditor extends HTMLElement {
                   },
                 },
                 caThemeField(lang),
+                caRoomField(lang),
               ],
             },
           ]
@@ -225,6 +227,9 @@ export const caThemeField = (lang) => ({
   name: "illustration_theme",
   selector: { select: { mode: "dropdown", options: ["auto", "day", "night"].map((v) => ({ value: v, label: caT(lang, `theme_${v}`) })) } },
 });
+
+// The room behind the device.
+export const caRoomField = (lang) => ({ name: "room_type", selector: { select: { mode: "dropdown", options: ["default", ...ROOM_TYPES].map((v) => ({ value: v, label: caT(lang, `room_${v}`) })) } } });
 
 export const caAdvanced = (lang, ...names) => [
   {
