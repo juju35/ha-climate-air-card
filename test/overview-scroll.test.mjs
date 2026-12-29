@@ -88,3 +88,32 @@ test("a state that changes in something the card does not show writes nothing", 
   assert.equal(changes, 0);
   await page.close();
 });
+
+test("the button of a tile is round, turns the device on or off and unfolds nothing", { skip: !browser && "no Chromium, or not built" }, async () => {
+  const page = await browser.newPage();
+  await page.setContent('<!doctype html><div id="root"></div>');
+  await page.addScriptTag({ content: src });
+  const { labels, ...hass } = mockHass("en");
+  const r = await page.evaluate(async (h) => {
+    const root = document.querySelector("#root");
+    const el = document.createElement("climate-air-overview-card");
+    el.setConfig({ type: "custom:climate-air-overview-card", show_all: true });
+    root.append(el);
+    const calls = [];
+    el.hass = { ...h, callService: async (...a) => void calls.push(a) };
+    const sizes = new Set();
+    for (const width of [800, 440, 360]) {
+      root.style.width = `${width}px`;
+      await new Promise((r) => setTimeout(r, 60));
+      for (const b of el.shadowRoot.querySelectorAll(".pw")) {
+        const { width: w, height, right } = b.getBoundingClientRect();
+        sizes.add([w, height, right <= b.parentElement.getBoundingClientRect().right].join());
+      }
+    }
+    const b = el.shadowRoot.querySelector(".pw");
+    b.click();
+    return { sizes: [...sizes], called: calls.length > 0, open: !el.shadowRoot.querySelector(".panel").hidden };
+  }, JSON.parse(JSON.stringify(hass)));
+  assert.deepEqual(r, { sizes: ["40,40,true"], called: true, open: false });
+  await page.close();
+});

@@ -1052,9 +1052,9 @@ test("overview: tapping the icon turns the device off, tapping the tile unfolds 
 
 test("overview: each tile shows its device's illustration, animated while it runs", () => {
   const { body } = overview({ zoom: false });
-  assert.match(body, /data-toggle="climate\.air_conditioner"[^>]*><div class="picture k-aircon st-cool running m-cool active swing-v"/);
-  assert.match(body, /data-toggle="fan\.bedroom_fan_fan"[^>]*><div class="picture k-fan st-on running osc natural" style="--ca-spin:1\.13s"/);
-  assert.match(body, /data-toggle="fan\.office_fan_fan"[^>]*><div class="picture k-fan st-off"/);
+  assert.match(body, /data-id="climate\.air_conditioner"[^>]*><span class="[^"]*"><div class="picture k-aircon st-cool running m-cool active swing-v"/);
+  assert.match(body, /data-id="fan\.bedroom_fan_fan"[^>]*><span class="[^"]*"><div class="picture k-fan st-on running osc natural" style="--ca-spin:1\.13s"/);
+  assert.match(body, /data-id="fan\.office_fan_fan"[^>]*><span class="[^"]*"><div class="picture k-fan st-off"/);
   // Each tile's SVG ids are its own: a gradient takes the colours of its own device.
   const ids = [...body.matchAll(/id="(ca-[a-z0-9-]+)"/g)].map((m) => m[1]);
   assert.equal(new Set(ids).size, ids.length);
@@ -1066,9 +1066,9 @@ test("overview: illustrations per kind of device or per device, guessed from the
   h.devices.dev_p1.model = "Smartmi Air Purifier P2";
   const { body } = overview({ zoom: false, illustrations: { aircon: "window", "fan.bedroom_purifier": "cylinder" } }, h);
   assert.match(body, /class="ic pic"[^>]*><div class="picture k-aircon[^"]*"[^>]*><svg[^>]*>.*?class="ofan"/s);
-  assert.match(body, /data-toggle="fan\.bedroom_purifier"[^>]*><div class="picture k-purifier[^>]*><svg[^>]*>(?:(?!<\/svg>).)*M21 13V85/s);
+  assert.match(body, /data-id="fan\.bedroom_purifier"[^>]*><span class="[^"]*"><div class="picture k-purifier[^>]*><svg[^>]*>(?:(?!<\/svg>).)*M21 13V85/s);
   // P2 in the model: the square box (its slatted top outlet).
-  assert.match(body, /data-toggle="fan\.living_room_purifier_air_purifier"[^>]*><div class="picture k-purifier[^>]*><svg[^>]*>(?:(?!<\/svg>).)*M19\.5 19\.6v3\.8/s);
+  assert.match(body, /data-id="fan\.living_room_purifier_air_purifier"[^>]*><span class="[^"]*"><div class="picture k-purifier[^>]*><svg[^>]*>(?:(?!<\/svg>).)*M19\.5 19\.6v3\.8/s);
 });
 
 test("overview: an icon replaces the illustration, per kind of device or per device", () => {
@@ -1078,9 +1078,9 @@ test("overview: an icon replaces the illustration, per kind of device or per dev
     icons: { fan: "mdi:fan-speed-1", "fan.bedroom_fan_fan": "mdi:ceiling-fan" },
   });
   assert.match(head, /mdi:home-thermometer/);
-  assert.match(body, /data-toggle="fan\.bedroom_fan_fan"[^>]*><ha-icon icon="mdi:ceiling-fan">/);
-  assert.match(body, /data-toggle="fan\.office_fan_fan"[^>]*><ha-icon icon="mdi:fan-speed-1">/);
-  assert.match(body, /data-toggle="climate\.air_conditioner"[^>]*><div class="picture k-aircon/);
+  assert.match(body, /data-id="fan\.bedroom_fan_fan"[^>]*><span class="[^"]*"><ha-icon icon="mdi:ceiling-fan">/);
+  assert.match(body, /data-id="fan\.office_fan_fan"[^>]*><span class="[^"]*"><ha-icon icon="mdi:fan-speed-1">/);
+  assert.match(body, /data-id="climate\.air_conditioner"[^>]*><span class="[^"]*"><div class="picture k-aircon/);
 });
 
 test("overview editor: device types and devices as sections, written back as illustrations, icons and devices", () => {

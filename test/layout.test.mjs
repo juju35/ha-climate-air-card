@@ -308,7 +308,7 @@ test("narrow full cards: the info goes under the picture and long chips wrap ins
       assert.ok(!/^(overflow-wrap|word-wrap|word-break)$/.test(k) || /^(normal|keep-all)$/.test(v), `${r.sel} { ${k}: ${v} }`);
   const wide = ovRules.find((r) => r.sel === ".dev:has(.chips)" && /^@container/.test(r.cond));
   assert.ok(wide && maxWidth(wide.cond) >= 130, "a narrow rule gives the alert the whole tile");
-  assert.match(wide.decl["grid-template-areas"], /"chips chips"/);
+  assert.match(wide.decl["grid-template-areas"], /"chips chips chips"/);
 });
 
 test("illustrated banner: night from the dark theme alone, forced by illustration_theme; the icon tells alerts", () => {
