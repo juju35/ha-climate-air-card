@@ -917,6 +917,21 @@ const overview = (config = {}, hass = makeHass()) => {
   return { el, body: part(el, ".body").innerHTML, head: part(el, ".head").innerHTML };
 };
 
+test("overview: `entities` shows these devices alone, with their own options; without a picture, the classic header", () => {
+  const ids = (body) => [...body.matchAll(/class="dev[^"]*" data-id="([^"]+)"/g)].map((m) => m[1]).sort();
+  const entities = ["fan.office_fan_fan", { entity: "fan.bedroom_purifier", name: "By the bed" }, "fan.gone"];
+  const { el, body, head } = overview({ zoom: false, entities, illustration: false });
+  assert.equal(lib.ClimateAirOverviewCard?.takesEntities ?? el.constructor.takesEntities, true);
+  assert.deepEqual(ids(body), ["fan.bedroom_purifier", "fan.office_fan_fan"]);
+  assert.match(body, />By the bed</);
+  assert.match(head, /class="ov-head"/);
+  assert.doesNotMatch(head, /banner/);
+  // An empty list is no list; an excluded device stays out; what `devices` says of a listed one is kept
+  assert.ok(ids(overview({ zoom: false, entities: [] }).body).length > 2);
+  assert.deepEqual(ids(overview({ zoom: false, entities, exclude: ["fan.office_fan_fan"] }).body), ["fan.bedroom_purifier"]);
+  assert.match(overview({ zoom: false, entities: ["fan.bedroom_purifier"], devices: [{ entity: "fan.bedroom_purifier", name: "Mine" }] }).body, />Mine</);
+});
+
 test("overview: only the devices on or needing attention, grouped by type", () => {
   const { body, head } = overview();
   assert.match(head, /11 on/);

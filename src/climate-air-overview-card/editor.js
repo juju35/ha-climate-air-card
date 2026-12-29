@@ -8,7 +8,7 @@ export const CA_DEVICE_FIELDS = ["name", "type", "illustration", "icon"];
 
 export class ClimateAirOverviewCardEditor extends CaCardEditor {
   _defaults() {
-    return { show_title: true, illustration_theme: "auto", room_type: "default", zoom: true, show_all: false, show_alerts: true, filter_warning: CA_FILTER_WARNING, group_by: "type" };
+    return { show_title: true, illustration: "auto", illustration_theme: "auto", room_type: "default", zoom: true, show_all: false, show_alerts: true, filter_warning: CA_FILTER_WARNING, group_by: "type" };
   }
 
   _helpers() {
@@ -19,8 +19,9 @@ export class ClimateAirOverviewCardEditor extends CaCardEditor {
   _deviceIds() {
     const c = this._config || {};
     const ids = CA_KINDS.flatMap((k) => caFindEntities(this._hass, k));
-    for (const id of c.include || []) if (!ids.includes(id) && this._hass.states[id]) ids.push(id);
-    return ids.filter((id) => !(c.exclude || []).includes(id));
+    const only = (Array.isArray(c.entities) ? c.entities : []).map((d) => d?.entity || d);
+    for (const id of [...(c.include || []), ...only]) if (!ids.includes(id) && this._hass.states[id]) ids.push(id);
+    return ids.filter((id) => !(c.exclude || []).includes(id) && (!only.length || only.includes(id)));
   }
 
   _kindOf(id, type) {
@@ -48,6 +49,7 @@ export class ClimateAirOverviewCardEditor extends CaCardEditor {
         schema: [
           { name: "title", selector: { text: {} } },
           { name: "icon", selector: { icon: {} } },
+          { name: "illustration", selector: { select: { mode: "dropdown", options: ["auto", "none"].map((v) => ({ value: v, label: caT(lang, `ill_${v}`) })) } } },
           caThemeField(lang),
           caRoomField(lang),
         ],
@@ -132,7 +134,7 @@ export class ClimateAirOverviewCardEditor extends CaCardEditor {
         return [id, { name: d.name, type: d.type || "auto", illustration: d.illustration || illustrations[id] || "auto", icon: d.icon || icons[id] }];
       }),
     );
-    return { ...this._defaults(), ...rest, kinds, devs };
+    return { ...this._defaults(), ...rest, ...(rest.illustration === false ? { illustration: "none" } : {}), kinds, devs };
   }
 
   _fromForm(value) {
@@ -158,6 +160,7 @@ export class ClimateAirOverviewCardEditor extends CaCardEditor {
       [this._config.icons, icons],
     ])
       for (const [k, v] of Object.entries(src || {})) if (!CA_KINDS.includes(k) && !(k in devs)) out[k] = v;
+    if (rest.illustration === "none") rest.illustration = false;
     return { ...rest, illustrations, icons, devices };
   }
 

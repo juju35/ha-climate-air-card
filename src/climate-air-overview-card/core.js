@@ -16,6 +16,11 @@ export class ClimateAirOverviewCard extends CaElement {
     return {};
   }
 
+  /** Tells the cards that embed this one (ha-house-card) that `entities` is known here. */
+  static get takesEntities() {
+    return true;
+  }
+
   constructor() {
     super();
     // A click anywhere else folds the open device back and returns to the devices that are on.
@@ -34,6 +39,11 @@ export class ClimateAirOverviewCard extends CaElement {
   setConfig(config) {
     if (!config) throw new Error("Invalid configuration");
     this._config = { zoom: true, group_by: "type", exclude: [], include: [], devices: [], ...config };
+    const { entities, devices } = this._config;
+    // `entities`: these devices alone, each an entity ID or what `devices` takes
+    const listed = (Array.isArray(entities) ? entities : []).map((d) => (typeof d === "string" ? { entity: d } : d)).filter((d) => d?.entity);
+    this._only = listed.length ? new Set(listed.map((d) => d.entity)) : null;
+    this._devices = [...listed.map((d) => ({ ...(devices || []).find((o) => o?.entity === d.entity), ...d })), ...(devices || []).filter((d) => d?.entity && !this._only?.has(d.entity))];
     if (!this.shadowRoot) {
       this.attachShadow({ mode: "open" });
       this.shadowRoot.addEventListener("click", (ev) => this._onClick(ev));
@@ -77,21 +87,21 @@ export class ClimateAirOverviewCard extends CaElement {
   _collect() {
     const h = this._hass;
     const c = this._config;
-    const over = Object.fromEntries((c.devices || []).filter((d) => d?.entity).map((d) => [d.entity, d]));
+    const over = Object.fromEntries(this._devices.map((d) => [d.entity, d]));
     const exclude = new Set(c.exclude || []);
     const kinds = new Map();
     for (const kind of CA_KINDS) for (const id of caFindEntities(h, kind)) kinds.set(id, kind);
     // Added by hand (a hidden entity, say): an air conditioner as one, any other fan entity (or the smart plug of a
     // fan: a switch, an input_boolean) as a fan. A heat-only
     // thermostat stays out (ha-heating-card shows those), unless `devices` sets its type.
-    for (const id of c.include || []) {
+    for (const id of [...(c.include || []), ...(this._only || [])]) {
       if (!h.states[id] || kinds.has(id)) continue;
       const kind = caKindOf(h, id) || (id.startsWith("fan.") || caIsPlug(id) ? "fan" : null);
       if (kind) kinds.set(id, kind);
     }
     for (const [id, o] of Object.entries(over)) if (CA_KINDS.includes(o.type) && h.states[id]) kinds.set(id, o.type);
     return [...kinds]
-      .filter(([id]) => !exclude.has(id))
+      .filter(([id]) => !exclude.has(id) && (!this._only || this._only.has(id)))
       .map(([id, kind]) => this._item(id, kind, over[id] || {}, c.icons || {}, c.illustrations || {}))
       .sort((a, b) => a.name.localeCompare(b.name));
   }
@@ -360,7 +370,7 @@ export class ClimateAirOverviewCard extends CaElement {
       `<div class="titles"><div class="trow"><div class="title name">${c.show_title !== false ? caEsc(c.title || this._t("title")) : ""}</div>` +
       `<div class="pill" title="${caEsc(status)}"><span class="dot"></span><span class="stt">${caEsc(status)}</span></div></div>${chips}</div>`;
     const badge = `<div class="badge"><ha-icon icon="${caEsc(c.icon || "mdi:air-filter")}"></ha-icon></div>`;
-    caMorph(card.querySelector(".head"), this._banner(all, `${badge}${titles}`, zoom));
+    caMorph(card.querySelector(".head"), c.illustration === false ? `<div class="ov-head">${badge}${titles}${zoom}</div>` : this._banner(all, `${badge}${titles}`, zoom));
     this._fitPills();
 
     const body = card.querySelector(".body");
@@ -515,7 +525,7 @@ export class ClimateAirOverviewCard extends CaElement {
     if (!st) return;
     const domain = id.split(".")[0];
     // A fan on a smart plug with its own IR power key: the same as its card's power button (caPlugPowerCalls).
-    const o = (this._config.devices || []).find((d) => d?.entity === id);
+    const o = this._devices.find((d) => d.entity === id);
     if (o && caIsPlug(id)) {
       const d = caPlugFan(this._hass.states, id, o, this._role(id, "power"));
       const calls = caPlugPowerCalls(id, o, d.plugOn, d.ps.running);
@@ -555,13 +565,15 @@ export class ClimateAirOverviewCard extends CaElement {
     const el = document.createElement(tag);
     el._caId = item.id;
     // A fan on a smart plug keeps its power and IR options from `devices`.
-    const o = (this._config.devices || []).find((d) => d?.entity === item.id) || {};
+    const o = this._devices.find((d) => d.entity === item.id) || {};
     el.setConfig({
       type: `custom:${tag}`,
       entity: item.id,
       ...Object.fromEntries(CA_PLUG_KEYS.filter((k) => o[k] != null).map((k) => [k, o[k]])),
       ...(item.kind === "humidifier" && o.humidity_entity ? { entities: { humidity: o.humidity_entity } } : {}),
-      ...(item.variant ? { illustration: item.variant } : {}),
+      ...(o.name ? { name: o.name } : {}),
+      // Without a picture, its header stays the classic one too
+      ...(this._config.illustration === false ? { illustration: false } : item.variant ? { illustration: item.variant } : {}),
       ...(this._config.language ? { language: this._config.language } : {}),
     });
     el.hass = this._hass;
@@ -586,6 +598,8 @@ export const CA_OVERVIEW_STYLES = `
   ha-card.lvl-warn { --c: var(--ca-warn); }
   ha-card.lvl-alert { --c: var(--error-color, #db4437); }
   .head { display: block; }
+  .ov-head { display: flex; align-items: center; gap: 10px; min-height: 40px; margin-bottom: 8px; }
+  .ov-head .zoom { align-self: flex-start; }
   /* The illustrated header: the room as wide as its devices need, clear of the corner button. */
   .banner { margin-bottom: 8px; }
   .ov-banner .bscene { width: min(var(--bw), 58%); }

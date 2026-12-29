@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.36.0 - 2026-12-29
+
+### Features
+- **Overview card for one room**: `entities` shows these devices alone, each with its own name, kind and illustration if you like.
+- **Overview card without its picture**: `illustration: false` gives it the classic header, as the other cards.
+
+### Fixes
+- **Overview card**: the card of a device unfolds under the name given to it in `devices`.
+
 ## 2.35.1 - 2026-12-28
 
 ### Fixes
