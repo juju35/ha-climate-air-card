@@ -7,6 +7,33 @@ export const CA_KINDS = ["heatpump", "aircon", "purifier", "humidifier", "ventil
 export const CA_HP_ICON_ANIM = { heat: "flicker", cool: "twirl", dhw: "bob" };
 export const CA_AC_ICON_ANIM = { cool: "twirl", heat: "flicker", dry: "bob", fan_only: "spin", auto: "breathe", heat_cool: "breathe" };
 
+// `fold`: the card folds on its header, which stays with its buttons. `true` folded, `false` unfolded, `auto` unfolded when
+// something in it is `awake` as it is first drawn; then as it was left. Nothing to fold with a single device.
+const caFoldTaps = (card) =>
+  card.addEventListener?.(
+    "click",
+    (ev) => {
+      const button = ev.composedPath?.()[0]?.closest?.(".ovfold");
+      if (!button || button.getRootNode() !== card.shadowRoot) return;
+      ev.stopPropagation();
+      card._folded = !card._folded;
+      card.toggleAttribute("folded", card._folded);
+      button.setAttribute("aria-expanded", String(!card._folded));
+    },
+    true,
+  );
+// The arrows of the mini cards (mdi:arrow-expand, mdi:arrow-collapse), and the chevron a page can ask for instead.
+const OV_FOLD_OUT = "M10,21V19H6.41L10.91,14.5L9.5,13.09L5,17.59V14H3V21H10M14.5,10.91L19,6.41V10H21V3H14V5H17.59L13.09,9.5L14.5,10.91Z";
+const OV_FOLD_IN = "M19.5,3.09L15,7.59V4H13V11H20V9H16.41L20.91,4.5L19.5,3.09M4,13V15H7.59L3.09,19.5L4.5,20.91L9,16.41V20H11V13H4Z";
+// `label`: the title, escaped.
+const caFold = (card, many, awake, label) => {
+  const { fold } = card._config;
+  const folds = many && fold != null;
+  if (folds) card._folded ??= fold === "auto" ? !awake : fold !== false;
+  card.toggleAttribute?.("folded", !!folds && card._folded);
+  return folds ? `<button class="ovfold" data-k="fold" aria-expanded="${!card._folded}" aria-label="${label}"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="out" d="${OV_FOLD_OUT}"/><path class="in" d="${OV_FOLD_IN}"/></svg><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>` : "";
+};
+
 export class ClimateAirOverviewCard extends CaElement {
   static getConfigElement() {
     return document.createElement("climate-air-overview-card-editor");
@@ -23,6 +50,7 @@ export class ClimateAirOverviewCard extends CaElement {
 
   constructor() {
     super();
+    caFoldTaps(this);
     // A click anywhere else folds the open device back and returns to the devices that are on.
     this._outside = caWatchOutside(
       (ev) => caIsOutside(this, ev),
@@ -55,7 +83,7 @@ export class ClimateAirOverviewCard extends CaElement {
         caChipKey(this, ev);
       });
     }
-    this._sig = null;
+    this._sig = this._folded = null;
     this._detail = null;
     this._render();
   }
@@ -342,7 +370,7 @@ export class ClimateAirOverviewCard extends CaElement {
     // A single device has nothing to filter: the header is its own.
     const lone = all.length === 1 ? all[0] : null;
     this._alone = !!lone;
-    const compact = !lone && c.zoom !== false && (c.show_all ? !!this._zoomed : !this._zoomed);
+    const compact = !lone && c.zoom !== false && c.fold == null && (c.show_all ? !!this._zoomed : !this._zoomed);
     const shown = compact ? all.filter((x) => x.on || x.alert || x.id === this._open) : all;
     this._items = shown;
     // Home Assistant replaces a `states[id]` object whenever the entity changes, and the registry objects when the
@@ -369,17 +397,18 @@ export class ClimateAirOverviewCard extends CaElement {
     const onChip = on.length ? `<span class="chip on" title="${caEsc(this._t("running_n", { n: on.length }))}"><ha-icon icon="mdi:power"></ha-icon><span>${on.length}</span></span>` : "";
     const zoomLabel = caEsc(this._t(compact ? "zoom_in" : "zoom_out"));
     const zoom =
-      c.zoom === false
+      c.zoom === false || c.fold != null
         ? ""
         : `<button class="zoom" data-action="zoom" title="${zoomLabel}" aria-label="${zoomLabel}"><ha-icon icon="${compact ? "mdi:arrow-expand" : "mdi:arrow-collapse"}"></ha-icon></button>`;
     const status = alerts ? alertTitle : on.length ? this._t("running_n", { n: on.length }) : this._t("all_off");
     // The status pill names the alerts (in red, or amber for a filter to change soon); the chip counts the devices on.
     const chips = onChip ? `<div class="sub hchips">${onChip}</div>` : "";
+    const chevron = caFold(this, all.length > 1, on.length || alerts, caEsc(c.title || this._t("title")));
     const titles =
       `<div class="titles"><div class="trow"><div class="title name">${c.show_title !== false ? caEsc(c.title || this._t("title")) : ""}</div>` +
       `<div class="pill" title="${caEsc(status)}"><span class="dot"></span><span class="stt">${caEsc(status)}</span></div></div>${chips}</div>`;
     const badge = `<div class="badge"><ha-icon icon="${caEsc(c.icon || "mdi:air-filter")}"></ha-icon></div>`;
-    const head = lone ? this._lone(lone) : c.illustration === false ? `<div class="ov-head">${badge}${titles}${zoom}</div>` : this._banner(all, `${badge}${titles}`, zoom);
+    const head = lone ? this._lone(lone) : c.illustration === false ? `<div class="ov-head">${badge}${titles}${zoom}${chevron}</div>` : this._banner(all, `${badge}${titles}`, zoom + chevron);
     const cols = c.columns || 2;
     // Each group takes as many columns as it has devices, so small groups sit side by side instead of leaving half a row empty.
     const tiles = lone
@@ -659,6 +688,30 @@ export const CA_OVERVIEW_STYLES = `
   .head { display: block; }
   .ov-head { display: flex; align-items: center; gap: 10px; min-height: 40px; margin-bottom: 8px; }
   .ov-head .zoom { align-self: flex-start; }
+  /* The button that folds the card: the one of the mini cards, in the corner. A page that shows several cards one under
+     the other can have a chevron instead, and the whole header for it, by these properties (--fold-…). */
+  .ovfold { all: unset; box-sizing: border-box; flex: none; order: 9; cursor: pointer; position: var(--fold-position, relative); width: var(--fold-width, 24px); height: var(--fold-height, 24px); margin: var(--fold-margin, -4px -4px -4px 0);
+          align-self: var(--fold-align, flex-start); display: grid; place-items: center; border-radius: 50%; color: var(--secondary-text-color); }
+  .ovfold::after { content: ""; position: absolute; inset: var(--fold-area, -8px); border-radius: var(--fold-radius, 50%); }
+  .ovfold:hover { background: var(--fold-hover, color-mix(in srgb, var(--secondary-text-color) 16%, transparent)); color: var(--primary-text-color); }
+  .ovfold:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
+  .ovfold svg { width: 16px; height: 16px; fill: currentColor; display: var(--fold-arrows, block); pointer-events: none; }
+  .ovfold svg.chevron { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: var(--fold-chevron, none); }
+  .ovfold[aria-expanded="true"] .chevron { transform: rotate(180deg); }
+  .ovfold[aria-expanded="true"] .out, .ovfold[aria-expanded="false"] .in { display: none; }
+  .ov-head:has(> .ovfold) { position: relative; }
+  .ov-head:has(> .ovfold) > .zoom { position: relative; z-index: 1; }
+  .banner .ovfold { position: absolute; z-index: 1; inset: var(--fold-corner, 5px 5px auto auto); width: var(--fold-wide, 24px); height: var(--fold-wide, 24px); margin: 0; padding: var(--fold-padding, 0); place-items: var(--fold-place, center);
+          color: #33506b; background: var(--fold-plate, rgba(255,255,255,.55)); box-shadow: var(--fold-plate, inset 0 0 0 1px rgba(255,255,255,.7)); }
+  .banner.night .ovfold { color: #fff; background: var(--fold-plate, rgba(255,255,255,.12)); box-shadow: var(--fold-plate, inset 0 0 0 1px rgba(255,255,255,.2)); }
+  .banner .ovfold:hover { color: #33506b; background: var(--fold-plate, rgba(255,255,255,.75)); }
+  .banner.night .ovfold:hover { color: #fff; background: var(--fold-plate, rgba(255,255,255,.22)); }
+  .banner .ovfold svg.chevron { box-sizing: border-box; width: 28px; height: 28px; padding: 5px; border-radius: 50%; background: rgba(255,255,255,.6); }
+  .banner.night .ovfold svg.chevron { background: rgba(20,26,38,.45); }
+  :host([folded]) .banner:has(.ovfold) { margin-bottom: -12px; }
+  .banner:has(.ovfold) .zoom { right: 38px; }
+  :host([folded]) .body { display: none; }
+  :host([folded]) .ov-head { margin-bottom: 0; }
   /* The illustrated header: the room as wide as its devices need, clear of the corner button. */
   .banner { margin-bottom: 8px; }
   .ov-banner .bscene { width: min(var(--bw), 58%); }
