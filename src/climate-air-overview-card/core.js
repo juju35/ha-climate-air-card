@@ -8,7 +8,7 @@ export const CA_HP_ICON_ANIM = { heat: "flicker", cool: "twirl", dhw: "bob" };
 export const CA_AC_ICON_ANIM = { cool: "twirl", heat: "flicker", dry: "bob", fan_only: "spin", auto: "breathe", heat_cool: "breathe" };
 
 // `fold`: the card folds on its header, which stays with its buttons. `true` folded, `false` unfolded, `auto` unfolded when
-// something in it is `awake` as it is first drawn; then as it was left. Nothing to fold with a single device.
+// something in it is `awake` as it is first drawn; then as it was left..
 const caFoldTaps = (card) =>
   card.addEventListener?.(
     "click",
@@ -368,7 +368,8 @@ export class ClimateAirOverviewCard extends CaElement {
     // The detail button switches between the devices on or needing attention and every device; `show_all` starts
     // on every device (the button then keeps only the others), `zoom: false` shows every device with no button.
     // A single device has nothing to filter: the header is its own.
-    const lone = all.length === 1 ? all[0] : null;
+    // With `fold` it keeps the header of the list: in a room of House Card, all the cards read alike.
+    const lone = all.length === 1 && c.fold == null ? all[0] : null;
     this._alone = !!lone;
     const compact = !lone && c.zoom !== false && c.fold == null && (c.show_all ? !!this._zoomed : !this._zoomed);
     const shown = compact ? all.filter((x) => x.on || x.alert || x.id === this._open) : all;
@@ -400,10 +401,10 @@ export class ClimateAirOverviewCard extends CaElement {
       c.zoom === false || c.fold != null
         ? ""
         : `<button class="zoom" data-action="zoom" title="${zoomLabel}" aria-label="${zoomLabel}"><ha-icon icon="${compact ? "mdi:arrow-expand" : "mdi:arrow-collapse"}"></ha-icon></button>`;
-    const status = alerts ? alertTitle : on.length ? this._t("running_n", { n: on.length }) : this._t("all_off");
+    const status = alerts ? alertTitle : all.length === 1 ? all[0].text : on.length ? this._t("running_n", { n: on.length }) : this._t("all_off");
     // The status pill names the alerts (in red, or amber for a filter to change soon); the chip counts the devices on.
-    const chips = onChip ? `<div class="sub hchips">${onChip}</div>` : "";
-    const chevron = caFold(this, all.length > 1, on.length || alerts, caEsc(c.title || this._t("title")));
+    const chips = c.fold != null ? (all.length === 1 ? `<div class="sub">${caEsc(all[0].name)}</div>` : "") : onChip ? `<div class="sub hchips">${onChip}</div>` : "";
+    const chevron = caFold(this, all.length > (c.fold == null ? 1 : 0), on.length || alerts, caEsc(c.title || this._t("title")));
     const titles =
       `<div class="titles"><div class="trow"><div class="title name">${c.show_title !== false ? caEsc(c.title || this._t("title")) : ""}</div>` +
       `<div class="pill" title="${caEsc(status)}"><span class="dot"></span><span class="stt">${caEsc(status)}</span></div></div>${chips}</div>`;
@@ -427,7 +428,7 @@ export class ClimateAirOverviewCard extends CaElement {
     if (asked || content !== this._content) {
       this._content = content;
       card.style.setProperty("--lone", tint);
-      card.className = level;
+      card.className = c.fold == null ? level : `${level} folds`;
       caMorph(card.querySelector(".head"), head);
       this._fitPills();
       const body = card.querySelector(".body");
@@ -712,6 +713,9 @@ export const CA_OVERVIEW_STYLES = `
   .banner:has(.ovfold) .zoom { right: 38px; }
   :host([folded]) .body { display: none; }
   :host([folded]) .ov-head { margin-bottom: 0; }
+  .folds .ov-head .title { font-size: 16px; line-height: 20px; }
+  .folds .ov-head .sub { font-size: 13px; line-height: 18px; color: var(--secondary-text-color); }
+  .folds .grid > :last-child:nth-child(odd) { grid-column: 1 / -1; }
   /* The illustrated header: the room as wide as its devices need, clear of the corner button. */
   .banner { margin-bottom: 8px; }
   .ov-banner .bscene { width: min(var(--bw), 58%); }
