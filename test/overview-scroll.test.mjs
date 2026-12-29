@@ -67,3 +67,24 @@ for (const group_by of ["type", "area", "none"]) {
     await page.close();
   });
 }
+
+test("a state that changes in something the card does not show writes nothing", { skip: !browser && "no Chromium, or not built" }, async () => {
+  const page = await browser.newPage();
+  await page.setContent('<!doctype html><div id="root" style="width: 440px"></div>');
+  await page.addScriptTag({ content: src });
+  const { labels, ...hass } = mockHass("en");
+  const changes = await page.evaluate(async (h) => {
+    const el = document.createElement("climate-air-overview-card");
+    el.setConfig({ type: "custom:climate-air-overview-card" });
+    document.querySelector("#root").append(el);
+    el.hass = h;
+    await new Promise((r) => setTimeout(r, 100));
+    let n = 0;
+    new MutationObserver((l) => (n += l.length)).observe(el.shadowRoot, { childList: true, subtree: true, attributes: true, characterData: true });
+    for (let i = 0; i < 5; i++) el.hass = { ...h, states: Object.fromEntries(Object.entries(h.states).map(([id, s]) => [id, { ...s, last_updated: String(i) }])) };
+    await new Promise((r) => setTimeout(r, 50));
+    return n;
+  }, JSON.parse(JSON.stringify(hass)));
+  assert.equal(changes, 0);
+  await page.close();
+});

@@ -350,6 +350,7 @@ export class ClimateAirOverviewCard extends CaElement {
     const h = this._hass;
     const sig = [this._lang(), this._open, this._zoomed, h.themes?.darkMode, c, h.entities, h.devices, h.areas, h.config, ...all.flatMap((x) => [x.id, ...x.sts])];
     if (this._sig && sig.length === this._sig.length && sig.every((v, i) => v === this._sig[i])) return;
+    const asked = !this._sig;
     this._sig = sig;
     const focus = caFocusKey(this.shadowRoot.activeElement);
 
@@ -361,9 +362,9 @@ export class ClimateAirOverviewCard extends CaElement {
     const on = all.filter((x) => x.on);
     const flagged = all.filter((x) => x.alert);
     const alerts = flagged.length;
-    card.style.setProperty("--lone", lone?.on ? lone.color : "var(--ca-idle)");
+    const tint = lone?.on ? lone.color : "var(--ca-idle)";
     const severe = flagged.some((x) => x.alertLevel === "alert");
-    card.className = lone && !alerts ? "lvl-lone" : severe ? "lvl-alert" : alerts ? "lvl-warn" : on.length ? "lvl-on" : "lvl-ok";
+    const level = lone && !alerts ? "lvl-lone" : severe ? "lvl-alert" : alerts ? "lvl-warn" : on.length ? "lvl-on" : "lvl-ok";
     const alertTitle = [...new Set(flagged.map((x) => x.alert))].join(", ");
     const onChip = on.length ? `<span class="chip on" title="${caEsc(this._t("running_n", { n: on.length }))}"><ha-icon icon="mdi:power"></ha-icon><span>${on.length}</span></span>` : "";
     const zoomLabel = caEsc(this._t(compact ? "zoom_in" : "zoom_out"));
@@ -377,31 +378,35 @@ export class ClimateAirOverviewCard extends CaElement {
     const titles =
       `<div class="titles"><div class="trow"><div class="title name">${c.show_title !== false ? caEsc(c.title || this._t("title")) : ""}</div>` +
       `<div class="pill" title="${caEsc(status)}"><span class="dot"></span><span class="stt">${caEsc(status)}</span></div></div>${chips}</div>`;
-    if (lone) caMorph(card.querySelector(".head"), this._lone(lone));
     const badge = `<div class="badge"><ha-icon icon="${caEsc(c.icon || "mdi:air-filter")}"></ha-icon></div>`;
-    if (!lone) caMorph(card.querySelector(".head"), c.illustration === false ? `<div class="ov-head">${badge}${titles}${zoom}</div>` : this._banner(all, `${badge}${titles}`, zoom));
-    this._fitPills();
-
-    const body = card.querySelector(".body");
+    const head = lone ? this._lone(lone) : c.illustration === false ? `<div class="ov-head">${badge}${titles}${zoom}</div>` : this._banner(all, `${badge}${titles}`, zoom);
     const cols = c.columns || 2;
-    body.style.setProperty("--cols", cols);
-    body.classList.toggle("fixed", !!c.columns);
-    body.classList.toggle("packed", !!shown.length && !lone);
-    if (lone) caMorph(body, "");
-    else if (!all.length) caMorph(body, `<div class="empty">${caEsc(this._t("no_devices"))}</div>`);
-    else if (!shown.length) caMorph(body, `<div class="empty">${caEsc(this._t("nothing_on"))}</div>`);
     // Each group takes as many columns as it has devices, so small groups sit side by side instead of leaving half a row empty.
-    else
-      caMorph(
-        body,
-        this._groups(shown)
-          .map(
-          ([title, items]) =>
-            `<div class="grp" style="--span:${Math.min(items.length, cols)}">${title ? `<div class="group"><ha-icon icon="${caEsc(this._groupIcon(items[0]))}"></ha-icon><span>${caEsc(title)}</span></div>` : ""}` +
-            `<div class="grid">${items.map((x) => this._tile(x, `${x.kind}-${all.indexOf(x)}`)).join("")}</div></div>`,
-        )
-        .join(""),
-      );
+    const tiles = lone
+      ? ""
+      : !shown.length
+        ? `<div class="empty">${caEsc(this._t(all.length ? "nothing_on" : "no_devices"))}</div>`
+        : this._groups(shown)
+            .map(
+              ([title, items]) =>
+                `<div class="grp" style="--span:${Math.min(items.length, cols)}">${title ? `<div class="group"><ha-icon icon="${caEsc(this._groupIcon(items[0]))}"></ha-icon><span>${caEsc(title)}</span></div>` : ""}` +
+                `<div class="grid">${items.map((x) => this._tile(x, `${x.kind}-${all.indexOf(x)}`)).join("")}</div></div>`,
+            )
+            .join("");
+    // Drawn the same (a state that changed in something the card does not show): nothing to write, nor to measure again.
+    const content = [level, tint, head, tiles].join("\n");
+    if (asked || content !== this._content) {
+      this._content = content;
+      card.style.setProperty("--lone", tint);
+      card.className = level;
+      caMorph(card.querySelector(".head"), head);
+      this._fitPills();
+      const body = card.querySelector(".body");
+      body.style.setProperty("--cols", cols);
+      body.classList.toggle("fixed", !!c.columns);
+      body.classList.toggle("packed", !!shown.length && !lone);
+      caMorph(body, tiles);
+    }
 
     this._fillPanel(all.find((x) => x.id === this._open));
     // The focus is put back for the keyboard only: after a mouse click, it would draw the focus ring.
@@ -597,12 +602,14 @@ export class ClimateAirOverviewCard extends CaElement {
     const panel = (this._panel ||= this.shadowRoot.querySelector(".panel"));
     this._placePanel(panel, item);
     if (!item) {
-      panel.hidden = true;
-      panel.innerHTML = "";
+      if (this._detail || !panel.hidden) {
+        panel.hidden = true;
+        panel.innerHTML = "";
+      }
       this._detail = null;
       return;
     }
-    panel.hidden = false;
+    if (panel.hidden) panel.hidden = false;
     if (this._detail?._caId === item.id) return;
     const tag = `climate-air-${item.kind}-card`;
     panel.innerHTML = "";

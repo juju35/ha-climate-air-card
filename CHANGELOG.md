@@ -10,6 +10,7 @@
 ### Fixes
 - **Overview card**: the card of a device unfolds under the name given to it in `devices`.
 - **Overview card**: the card of a device unfolds under the row of its tile, no longer at the top, out of sight on a long card; a click elsewhere no longer moves the page.
+- **Overview card**: it no longer measures nor writes itself again when a state changes in something it does not show.
 
 ## 2.35.1 - 2026-12-28
 
