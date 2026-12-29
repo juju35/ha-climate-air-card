@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.36.0 - 2026-12-29
+
+### Features
+- **Overview card for one room**: `entities` shows these devices alone, each with its own name, kind and illustration if you like.
+- **Overview card with one device**: the header is its own, with its state or its alert and its power button; a tap unfolds its card.
+- **Overview card without its picture**: `illustration: false` gives it the classic header, as the other cards.
+
+### Fixes
+- **Overview card**: the card of a device unfolds under the name given to it in `devices`.
+- **Overview card**: the card of a device unfolds under the row of its tile, no longer at the top, out of sight on a long card; a click elsewhere no longer moves the page.
+- **Overview card**: it no longer measures nor writes itself again when a state changes in something it does not show.
+
 ## 2.35.1 - 2026-12-28
 
 ### Fixes

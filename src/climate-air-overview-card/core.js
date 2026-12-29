@@ -16,13 +16,20 @@ export class ClimateAirOverviewCard extends CaElement {
     return {};
   }
 
+  /** Tells the cards that embed this one (ha-house-card) that `entities` is known here. */
+  static get takesEntities() {
+    return true;
+  }
+
   constructor() {
     super();
     // A click anywhere else folds the open device back and returns to the devices that are on.
     this._outside = caWatchOutside(
       (ev) => caIsOutside(this, ev),
       () => {
-        if (this._open || this._zoomed) {
+        // Scrolled out above, it is left alone: folded, it would move what is on screen.
+        const seen = (this._open && this._detail) || this;
+        if ((this._open || this._zoomed) && !(seen.getBoundingClientRect?.().bottom <= 0)) {
           this._open = null;
           this._zoomed = false;
           this._render();
@@ -34,6 +41,11 @@ export class ClimateAirOverviewCard extends CaElement {
   setConfig(config) {
     if (!config) throw new Error("Invalid configuration");
     this._config = { zoom: true, group_by: "type", exclude: [], include: [], devices: [], ...config };
+    const { entities, devices } = this._config;
+    // `entities`: these devices alone, each an entity ID or what `devices` takes
+    const listed = (Array.isArray(entities) ? entities : []).map((d) => (typeof d === "string" ? { entity: d } : d)).filter((d) => d?.entity);
+    this._only = listed.length ? new Set(listed.map((d) => d.entity)) : null;
+    this._devices = [...listed.map((d) => ({ ...(devices || []).find((o) => o?.entity === d.entity), ...d })), ...(devices || []).filter((d) => d?.entity && !this._only?.has(d.entity))];
     if (!this.shadowRoot) {
       this.attachShadow({ mode: "open" });
       this.shadowRoot.addEventListener("click", (ev) => this._onClick(ev));
@@ -77,23 +89,25 @@ export class ClimateAirOverviewCard extends CaElement {
   _collect() {
     const h = this._hass;
     const c = this._config;
-    const over = Object.fromEntries((c.devices || []).filter((d) => d?.entity).map((d) => [d.entity, d]));
+    const over = Object.fromEntries(this._devices.map((d) => [d.entity, d]));
     const exclude = new Set(c.exclude || []);
     const kinds = new Map();
     for (const kind of CA_KINDS) for (const id of caFindEntities(h, kind)) kinds.set(id, kind);
     // Added by hand (a hidden entity, say): an air conditioner as one, any other fan entity (or the smart plug of a
     // fan: a switch, an input_boolean) as a fan. A heat-only
     // thermostat stays out (ha-heating-card shows those), unless `devices` sets its type.
-    for (const id of c.include || []) {
+    for (const id of [...(c.include || []), ...(this._only || [])]) {
       if (!h.states[id] || kinds.has(id)) continue;
       const kind = caKindOf(h, id) || (id.startsWith("fan.") || caIsPlug(id) ? "fan" : null);
       if (kind) kinds.set(id, kind);
     }
     for (const [id, o] of Object.entries(over)) if (CA_KINDS.includes(o.type) && h.states[id]) kinds.set(id, o.type);
+    // `entities` in the order it is written.
+    const order = [...(this._only || [])];
     return [...kinds]
-      .filter(([id]) => !exclude.has(id))
+      .filter(([id]) => !exclude.has(id) && (!this._only || this._only.has(id)))
       .map(([id, kind]) => this._item(id, kind, over[id] || {}, c.icons || {}, c.illustrations || {}))
-      .sort((a, b) => a.name.localeCompare(b.name));
+      .sort((a, b) => (this._only ? order.indexOf(a.id) - order.indexOf(b.id) : a.name.localeCompare(b.name)));
   }
 
   _role(id, role) {
@@ -325,7 +339,10 @@ export class ClimateAirOverviewCard extends CaElement {
       );
     // The detail button switches between the devices on or needing attention and every device; `show_all` starts
     // on every device (the button then keeps only the others), `zoom: false` shows every device with no button.
-    const compact = c.zoom !== false && (c.show_all ? !!this._zoomed : !this._zoomed);
+    // A single device has nothing to filter: the header is its own.
+    const lone = all.length === 1 ? all[0] : null;
+    this._alone = !!lone;
+    const compact = !lone && c.zoom !== false && (c.show_all ? !!this._zoomed : !this._zoomed);
     const shown = compact ? all.filter((x) => x.on || x.alert || x.id === this._open) : all;
     this._items = shown;
     // Home Assistant replaces a `states[id]` object whenever the entity changes, and the registry objects when the
@@ -333,19 +350,21 @@ export class ClimateAirOverviewCard extends CaElement {
     const h = this._hass;
     const sig = [this._lang(), this._open, this._zoomed, h.themes?.darkMode, c, h.entities, h.devices, h.areas, h.config, ...all.flatMap((x) => [x.id, ...x.sts])];
     if (this._sig && sig.length === this._sig.length && sig.every((v, i) => v === this._sig[i])) return;
+    const asked = !this._sig;
     this._sig = sig;
     const focus = caFocusKey(this.shadowRoot.activeElement);
 
     if (!this.shadowRoot.querySelector("ha-card")) {
       const art = CA_KINDS.map((k) => CA_ART[k]?.styles || "").join("");
-      this.shadowRoot.innerHTML = `<style>${CA_ART_STYLES}${art}${CA_BANNER_STYLES}${CA_OVERVIEW_STYLES}</style><ha-card><div class="head"></div><div class="panel" hidden></div><div class="body"></div></ha-card>`;
+      this.shadowRoot.innerHTML = `<style>${CA_ART_STYLES}${art}${CA_BANNER_STYLES}${CA_OVERVIEW_STYLES}</style><ha-card><div class="head"></div><div class="panel" data-ca-own hidden></div><div class="body"></div></ha-card>`;
     }
     const card = this.shadowRoot.querySelector("ha-card");
     const on = all.filter((x) => x.on);
     const flagged = all.filter((x) => x.alert);
     const alerts = flagged.length;
+    const tint = lone?.on ? lone.color : "var(--ca-idle)";
     const severe = flagged.some((x) => x.alertLevel === "alert");
-    card.className = severe ? "lvl-alert" : alerts ? "lvl-warn" : on.length ? "lvl-on" : "lvl-ok";
+    const level = lone && !alerts ? "lvl-lone" : severe ? "lvl-alert" : alerts ? "lvl-warn" : on.length ? "lvl-on" : "lvl-ok";
     const alertTitle = [...new Set(flagged.map((x) => x.alert))].join(", ");
     const onChip = on.length ? `<span class="chip on" title="${caEsc(this._t("running_n", { n: on.length }))}"><ha-icon icon="mdi:power"></ha-icon><span>${on.length}</span></span>` : "";
     const zoomLabel = caEsc(this._t(compact ? "zoom_in" : "zoom_out"));
@@ -360,32 +379,57 @@ export class ClimateAirOverviewCard extends CaElement {
       `<div class="titles"><div class="trow"><div class="title name">${c.show_title !== false ? caEsc(c.title || this._t("title")) : ""}</div>` +
       `<div class="pill" title="${caEsc(status)}"><span class="dot"></span><span class="stt">${caEsc(status)}</span></div></div>${chips}</div>`;
     const badge = `<div class="badge"><ha-icon icon="${caEsc(c.icon || "mdi:air-filter")}"></ha-icon></div>`;
-    caMorph(card.querySelector(".head"), this._banner(all, `${badge}${titles}`, zoom));
-    this._fitPills();
-
-    const body = card.querySelector(".body");
+    const head = lone ? this._lone(lone) : c.illustration === false ? `<div class="ov-head">${badge}${titles}${zoom}</div>` : this._banner(all, `${badge}${titles}`, zoom);
     const cols = c.columns || 2;
-    body.style.setProperty("--cols", cols);
-    body.classList.toggle("fixed", !!c.columns);
-    body.classList.toggle("packed", !!shown.length);
-    if (!all.length) caMorph(body, `<div class="empty">${caEsc(this._t("no_devices"))}</div>`);
-    else if (!shown.length) caMorph(body, `<div class="empty">${caEsc(this._t("nothing_on"))}</div>`);
     // Each group takes as many columns as it has devices, so small groups sit side by side instead of leaving half a row empty.
-    else
-      caMorph(
-        body,
-        this._groups(shown)
-          .map(
-          ([title, items]) =>
-            `<div class="grp" style="--span:${Math.min(items.length, cols)}">${title ? `<div class="group"><ha-icon icon="${caEsc(this._groupIcon(items[0]))}"></ha-icon><span>${caEsc(title)}</span></div>` : ""}` +
-            `<div class="grid">${items.map((x) => this._tile(x, `${x.kind}-${all.indexOf(x)}`)).join("")}</div></div>`,
-        )
-        .join(""),
-      );
+    const tiles = lone
+      ? ""
+      : !shown.length
+        ? `<div class="empty">${caEsc(this._t(all.length ? "nothing_on" : "no_devices"))}</div>`
+        : this._groups(shown)
+            .map(
+              ([title, items]) =>
+                `<div class="grp" style="--span:${Math.min(items.length, cols)}">${title ? `<div class="group"><ha-icon icon="${caEsc(this._groupIcon(items[0]))}"></ha-icon><span>${caEsc(title)}</span></div>` : ""}` +
+                `<div class="grid">${items.map((x) => this._tile(x, `${x.kind}-${all.indexOf(x)}`)).join("")}</div></div>`,
+            )
+            .join("");
+    // Drawn the same (a state that changed in something the card does not show): nothing to write, nor to measure again.
+    const content = [level, tint, head, tiles].join("\n");
+    if (asked || content !== this._content) {
+      this._content = content;
+      card.style.setProperty("--lone", tint);
+      card.className = level;
+      caMorph(card.querySelector(".head"), head);
+      this._fitPills();
+      const body = card.querySelector(".body");
+      body.style.setProperty("--cols", cols);
+      body.classList.toggle("fixed", !!c.columns);
+      body.classList.toggle("packed", !!shown.length && !lone);
+      caMorph(body, tiles);
+    }
 
     this._fillPanel(all.find((x) => x.id === this._open));
     // The focus is put back for the keyboard only: after a mouse click, it would draw the focus ring.
     if (!this._pointer) caRestoreFocus(this.shadowRoot, focus);
+  }
+
+  // One device: its name and its state, or its alert, where the title and the count are; a tap unfolds its card.
+  _lone(x) {
+    const c = this._config;
+    const title = c.title || x.name;
+    const status = x.alert || x.text;
+    const sub = [c.title && c.title !== x.name ? x.name : x.area && x.area !== title ? x.area : "", x.alert ? x.text : ""].filter(Boolean).join(" · ");
+    const titles =
+      `<div class="titles"><div class="trow"><div class="title name">${c.show_title !== false ? caEsc(title) : ""}</div>` +
+      `<div class="pill" title="${caEsc(status)}"><span class="dot"></span><span class="stt">${caEsc(status)}</span></div></div>${sub ? `<div class="sub">${caEsc(sub)}</div>` : ""}</div>`;
+    const icon = `<div class="badge"><ha-icon icon="${caEsc(c.icon || x.icon)}"></ha-icon></div>`;
+    const hit = `<button class="hit" data-open="${caEsc(x.id)}" aria-expanded="${x.id === this._open}" aria-label="${caEsc(`${x.name} · ${x.text}`)}"></button>`;
+    // A heat pump driven by a select has no on / off service: its card does it.
+    const label = caEsc(`${this._t("toggle")} ${x.name}`);
+    const power = x.na || x.id.startsWith("select.") ? "" : `<button class="zoom pow${x.on ? " on" : ""}" data-toggle="${caEsc(x.id)}" title="${label}" aria-label="${label}" aria-pressed="${x.on}"><ha-icon icon="mdi:power"></ha-icon></button>`;
+    if (c.illustration !== false) return `<div class="lone">${this._banner([x], `${icon}${titles}`, `${hit}${power}`)}</div>`;
+    const look = x.iconSet ? icon : `<div class="ic pic">${caPicture(x.kind, x.variant, x.art, "lone")}</div>`;
+    return `<div class="ov-head lone dev${x.on ? " on" : ""}">${look}${titles}${hit}${power}</div>`;
   }
 
   // The illustrated header, like the device cards': the round icon, the title and the status on the left, and on the
@@ -506,8 +550,8 @@ export class ClimateAirOverviewCard extends CaElement {
       if (!toggle.disabled) this._toggleDevice(toggle.dataset.toggle);
       return;
     }
-    const tile = path.find((n) => n.classList?.contains("dev"));
-    if (tile) this._tap(tile.dataset.id);
+    const tile = path.find((n) => n.classList?.contains("dev") || n.dataset?.open);
+    if (tile) this._tap(tile.dataset.open || tile.dataset.id);
   }
 
   _toggleDevice(id) {
@@ -515,7 +559,7 @@ export class ClimateAirOverviewCard extends CaElement {
     if (!st) return;
     const domain = id.split(".")[0];
     // A fan on a smart plug with its own IR power key: the same as its card's power button (caPlugPowerCalls).
-    const o = (this._config.devices || []).find((d) => d?.entity === id);
+    const o = this._devices.find((d) => d.entity === id);
     if (o && caIsPlug(id)) {
       const d = caPlugFan(this._hass.states, id, o, this._role(id, "power"));
       const calls = caPlugPowerCalls(id, o, d.plugOn, d.ps.running);
@@ -532,21 +576,40 @@ export class ClimateAirOverviewCard extends CaElement {
     Promise.resolve(this._hass.callService(domain, st.state === "off" ? "turn_on" : "turn_off", { entity_id: id })).catch(() => {});
   }
 
+  // The page only goes down, for a panel under its end.
   _tap(id) {
     this._open = this._open === id ? null : id;
     this._render();
+    // Once drawn: <ha-card> has no height before.
+    if (this._open) globalThis.requestAnimationFrame?.(() => this._panel?.getBoundingClientRect?.().bottom > window.innerHeight && this._panel.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+  }
+
+  // Where the open device's card goes: under the row of its tile, in its group when it has the whole width, else under
+  // the groups beside each other. The grids fill the row of the tile with the next ones.
+  _placePanel(panel, item) {
+    const body = this.shadowRoot.querySelector(".body");
+    const tile = item && !this._alone && body.querySelectorAll ? [...body.querySelectorAll(".dev")].find((n) => n.dataset.id === item.id) : null;
+    const group = tile?.closest(".grp");
+    const after = group && (Number(group.style.getPropertyValue("--span")) >= (this._config.columns || 2) ? tile : group);
+    if (after) {
+      if (after.nextElementSibling !== panel) after.after(panel);
+    } else if (body.previousElementSibling !== panel) body.before?.(panel);
   }
 
   // The full card of the open device, built once and kept while it stays open.
   _fillPanel(item) {
-    const panel = this.shadowRoot.querySelector(".panel");
+    // Kept: a group that goes takes it off the page.
+    const panel = (this._panel ||= this.shadowRoot.querySelector(".panel"));
+    this._placePanel(panel, item);
     if (!item) {
-      panel.hidden = true;
-      panel.innerHTML = "";
+      if (this._detail || !panel.hidden) {
+        panel.hidden = true;
+        panel.innerHTML = "";
+      }
       this._detail = null;
       return;
     }
-    panel.hidden = false;
+    if (panel.hidden) panel.hidden = false;
     if (this._detail?._caId === item.id) return;
     const tag = `climate-air-${item.kind}-card`;
     panel.innerHTML = "";
@@ -555,13 +618,15 @@ export class ClimateAirOverviewCard extends CaElement {
     const el = document.createElement(tag);
     el._caId = item.id;
     // A fan on a smart plug keeps its power and IR options from `devices`.
-    const o = (this._config.devices || []).find((d) => d?.entity === item.id) || {};
+    const o = this._devices.find((d) => d.entity === item.id) || {};
     el.setConfig({
       type: `custom:${tag}`,
       entity: item.id,
       ...Object.fromEntries(CA_PLUG_KEYS.filter((k) => o[k] != null).map((k) => [k, o[k]])),
       ...(item.kind === "humidifier" && o.humidity_entity ? { entities: { humidity: o.humidity_entity } } : {}),
-      ...(item.variant ? { illustration: item.variant } : {}),
+      ...(o.name ? { name: o.name } : {}),
+      // Without a picture, its header stays the classic one too; nor twice the same one for a single device
+      ...(this._config.illustration === false || this._alone ? { illustration: false } : item.variant ? { illustration: item.variant } : {}),
       ...(this._config.language ? { language: this._config.language } : {}),
     });
     el.hass = this._hass;
@@ -583,9 +648,12 @@ export const CA_OVERVIEW_STYLES = `
   ha-card { padding: 12px; overflow: hidden; container-type: inline-size; position: relative; }
   ha-card.lvl-ok { --c: var(--ca-idle); }
   ha-card.lvl-on { --c: var(--ca-on); }
+  ha-card.lvl-lone { --c: var(--lone); }
   ha-card.lvl-warn { --c: var(--ca-warn); }
   ha-card.lvl-alert { --c: var(--error-color, #db4437); }
   .head { display: block; }
+  .ov-head { display: flex; align-items: center; gap: 10px; min-height: 40px; margin-bottom: 8px; }
+  .ov-head .zoom { align-self: flex-start; }
   /* The illustrated header: the room as wide as its devices need, clear of the corner button. */
   .banner { margin-bottom: 8px; }
   .ov-banner .bscene { width: min(var(--bw), 58%); }
@@ -636,13 +704,34 @@ export const CA_OVERVIEW_STYLES = `
   .zoom:hover { background: color-mix(in srgb, var(--ca-idle) 16%, transparent); color: var(--primary-text-color); }
   .zoom:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
 
+  /* One device: the whole header unfolds its card, but its power button. */
+  .hit { all: unset; position: absolute; inset: 0; z-index: 1; cursor: pointer; border-radius: inherit; }
+  .hit:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
+  .lone .sub { max-width: 100%; font-size: 12px; margin-top: 2px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lone .banner .sub { color: inherit; opacity: .8; }
+  .zoom.pow { width: 36px; height: 36px; z-index: 2; box-sizing: border-box; }
+  .zoom.pow ha-icon { --mdc-icon-size: 20px; }
+  .lone .ov-banner:has(> .pow) .bscene { right: 44px; }
+  .lone .ov-banner:has(> .pow) .bhead { right: calc(min(var(--bw), 58%) + 24px); }
+  .banner .zoom.pow.on { color: color-mix(in srgb, var(--c) 45%, #33506b); }
+  .banner.night .zoom.pow.on { color: color-mix(in srgb, var(--c) 60%, #ffffff); }
+  @container (max-width: 300px) { .lone :is(.b-win, .b-frame, .b-sun, .b-wstar) { display: none; } }
+  .ov-head.dev { display: flex; min-height: 56px; margin-bottom: 0; padding: 0; background: none; border: none; gap: 12px; }
+  .ov-head.dev .ic.pic, .ov-head.dev .picture { width: 48px; height: 56px; }
+  .ov-head.dev .ic.pic { flex: none; }
+  .ov-head.dev .pow { position: relative; margin: 0; align-self: center; width: 40px; height: 40px; border: 1px solid color-mix(in srgb, var(--primary-text-color, #212121) 18%, transparent); }
+  .ov-head.dev .pow.on { color: var(--c); border-color: color-mix(in srgb, var(--c) 60%, transparent); }
+  ha-card:has(.lone) .body { margin: 0; }
+  .lone .banner { margin-bottom: 0; }
+  ha-card:has(.lone > .banner):has(> .panel[hidden]) { padding-bottom: 0; }
+  .ov-head.dev:hover { background: none; }
   .body.packed { display: grid; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); grid-auto-flow: row dense; gap: 2px 6px; margin-top: 2px; }
   .grp { grid-column: span var(--span, 1); min-width: 0; }
   .group { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; font-size: 12px; font-weight: 500; text-transform: uppercase;
            letter-spacing: .04em; color: var(--secondary-text-color); min-width: 0; }
   .group ha-icon { --mdc-icon-size: 16px; flex-shrink: 0; }
   .group span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .grid { display: grid; grid-template-columns: repeat(var(--span, 1), minmax(0, 1fr)); gap: 6px; margin-top: 4px; }
+  .grid { display: grid; grid-auto-flow: dense; grid-template-columns: repeat(var(--span, 1), minmax(0, 1fr)); gap: 6px; margin-top: 4px; }
   @container (max-width: 340px) { .body.packed:not(.fixed) { grid-template-columns: minmax(0, 1fr); }
     .body:not(.fixed) .grp { grid-column: auto; } .body:not(.fixed) .grid { grid-template-columns: minmax(0, 1fr); } }
   .empty { padding: 12px; margin-top: 8px; text-align: center; font-size: 13px; color: var(--secondary-text-color);
@@ -705,6 +794,9 @@ export const CA_OVERVIEW_STYLES = `
   .panel { margin-top: 8px; border-radius: 12px; overflow: hidden; background: var(--secondary-background-color, transparent);
            --ha-card-background: transparent; --card-background-color: transparent; --ha-card-box-shadow: none; --ha-card-border-width: 0; }
   .panel[hidden] { display: none; }
+  /* Under the row of its tile; the margin shows the tile above it when the page scrolls to it. */
+  .panel { scroll-margin: 150px 0 12px; }
+  .body .panel { grid-column: 1 / -1; min-width: 0; margin: 2px 0; }
 
   @keyframes ca-spin { to { transform: rotate(360deg); } }
   @keyframes ca-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(.85); } }
