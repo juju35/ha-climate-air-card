@@ -27,7 +27,9 @@ export class ClimateAirOverviewCard extends CaElement {
     this._outside = caWatchOutside(
       (ev) => caIsOutside(this, ev),
       () => {
-        if (this._open || this._zoomed) {
+        // Scrolled out above, it is left alone: folded, it would move what is on screen.
+        const seen = (this._open && this._detail) || this;
+        if ((this._open || this._zoomed) && !(seen.getBoundingClientRect?.().bottom <= 0)) {
           this._open = null;
           this._zoomed = false;
           this._render();
@@ -100,10 +102,12 @@ export class ClimateAirOverviewCard extends CaElement {
       if (kind) kinds.set(id, kind);
     }
     for (const [id, o] of Object.entries(over)) if (CA_KINDS.includes(o.type) && h.states[id]) kinds.set(id, o.type);
+    // `entities` in the order it is written.
+    const order = [...(this._only || [])];
     return [...kinds]
       .filter(([id]) => !exclude.has(id) && (!this._only || this._only.has(id)))
       .map(([id, kind]) => this._item(id, kind, over[id] || {}, c.icons || {}, c.illustrations || {}))
-      .sort((a, b) => a.name.localeCompare(b.name));
+      .sort((a, b) => (this._only ? order.indexOf(a.id) - order.indexOf(b.id) : a.name.localeCompare(b.name)));
   }
 
   _role(id, role) {
@@ -351,7 +355,7 @@ export class ClimateAirOverviewCard extends CaElement {
 
     if (!this.shadowRoot.querySelector("ha-card")) {
       const art = CA_KINDS.map((k) => CA_ART[k]?.styles || "").join("");
-      this.shadowRoot.innerHTML = `<style>${CA_ART_STYLES}${art}${CA_BANNER_STYLES}${CA_OVERVIEW_STYLES}</style><ha-card><div class="head"></div><div class="panel" hidden></div><div class="body"></div></ha-card>`;
+      this.shadowRoot.innerHTML = `<style>${CA_ART_STYLES}${art}${CA_BANNER_STYLES}${CA_OVERVIEW_STYLES}</style><ha-card><div class="head"></div><div class="panel" data-ca-own hidden></div><div class="body"></div></ha-card>`;
     }
     const card = this.shadowRoot.querySelector("ha-card");
     const on = all.filter((x) => x.on);
@@ -567,14 +571,31 @@ export class ClimateAirOverviewCard extends CaElement {
     Promise.resolve(this._hass.callService(domain, st.state === "off" ? "turn_on" : "turn_off", { entity_id: id })).catch(() => {});
   }
 
+  // The page only goes down, for a panel under its end.
   _tap(id) {
     this._open = this._open === id ? null : id;
     this._render();
+    // Once drawn: <ha-card> has no height before.
+    if (this._open) globalThis.requestAnimationFrame?.(() => this._panel?.getBoundingClientRect?.().bottom > window.innerHeight && this._panel.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+  }
+
+  // Where the open device's card goes: under the row of its tile, in its group when it has the whole width, else under
+  // the groups beside each other. The grids fill the row of the tile with the next ones.
+  _placePanel(panel, item) {
+    const body = this.shadowRoot.querySelector(".body");
+    const tile = item && !this._alone && body.querySelectorAll ? [...body.querySelectorAll(".dev")].find((n) => n.dataset.id === item.id) : null;
+    const group = tile?.closest(".grp");
+    const after = group && (Number(group.style.getPropertyValue("--span")) >= (this._config.columns || 2) ? tile : group);
+    if (after) {
+      if (after.nextElementSibling !== panel) after.after(panel);
+    } else if (body.previousElementSibling !== panel) body.before?.(panel);
   }
 
   // The full card of the open device, built once and kept while it stays open.
   _fillPanel(item) {
-    const panel = this.shadowRoot.querySelector(".panel");
+    // Kept: a group that goes takes it off the page.
+    const panel = (this._panel ||= this.shadowRoot.querySelector(".panel"));
+    this._placePanel(panel, item);
     if (!item) {
       panel.hidden = true;
       panel.innerHTML = "";
@@ -703,7 +724,7 @@ export const CA_OVERVIEW_STYLES = `
            letter-spacing: .04em; color: var(--secondary-text-color); min-width: 0; }
   .group ha-icon { --mdc-icon-size: 16px; flex-shrink: 0; }
   .group span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .grid { display: grid; grid-template-columns: repeat(var(--span, 1), minmax(0, 1fr)); gap: 6px; margin-top: 4px; }
+  .grid { display: grid; grid-auto-flow: dense; grid-template-columns: repeat(var(--span, 1), minmax(0, 1fr)); gap: 6px; margin-top: 4px; }
   @container (max-width: 340px) { .body.packed:not(.fixed) { grid-template-columns: minmax(0, 1fr); }
     .body:not(.fixed) .grp { grid-column: auto; } .body:not(.fixed) .grid { grid-template-columns: minmax(0, 1fr); } }
   .empty { padding: 12px; margin-top: 8px; text-align: center; font-size: 13px; color: var(--secondary-text-color);
@@ -766,6 +787,9 @@ export const CA_OVERVIEW_STYLES = `
   .panel { margin-top: 8px; border-radius: 12px; overflow: hidden; background: var(--secondary-background-color, transparent);
            --ha-card-background: transparent; --card-background-color: transparent; --ha-card-box-shadow: none; --ha-card-border-width: 0; }
   .panel[hidden] { display: none; }
+  /* Under the row of its tile; the margin shows the tile above it when the page scrolls to it. */
+  .panel { scroll-margin: 150px 0 12px; }
+  .body .panel { grid-column: 1 / -1; min-width: 0; margin: 2px 0; }
 
   @keyframes ca-spin { to { transform: rotate(360deg); } }
   @keyframes ca-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(.85); } }

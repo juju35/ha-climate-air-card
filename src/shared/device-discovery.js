@@ -120,9 +120,9 @@ export const caPatchAttrs = (cur, next) => {
 };
 export const caKeyOf = (n) => (n.nodeType === 1 ? (n.getAttribute("data-key") ?? n.getAttribute("data-id")) : null);
 // Nodes the card does not render itself stay where they are, untouched: card-mod's <card-mod> element (its styles),
-// inserted into the shadow root after the card has drawn (#107). Neither matched to the card's markup nor trimmed.
+// inserted into the shadow root after the card has drawn (#107), and what a card places itself (`data-ca-own`). Neither matched to the card's markup nor trimmed.
 export const CA_FOREIGN = new Set(["card-mod"]);
-export const caForeign = (n) => n.nodeType === 1 && CA_FOREIGN.has(n.localName);
+export const caForeign = (n) => n.nodeType === 1 && (CA_FOREIGN.has(n.localName) || n.hasAttribute("data-ca-own"));
 export const caPatchChildren = (cur, next) => {
   const all = [...cur.childNodes];
   const old = all.filter((n) => !caForeign(n));

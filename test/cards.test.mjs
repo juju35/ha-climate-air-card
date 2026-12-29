@@ -923,6 +923,10 @@ test("overview: `entities` shows these devices alone, with their own options; wi
   const { el, body, head } = overview({ zoom: false, entities, illustration: false });
   assert.equal(lib.ClimateAirOverviewCard?.takesEntities ?? el.constructor.takesEntities, true);
   assert.deepEqual(ids(body), ["fan.bedroom_purifier", "fan.office_fan_fan"]);
+  // In the order it is written.
+  const order = (list) => JSON.parse(JSON.stringify(overview({ zoom: false, group_by: "none", entities: list }).el._items.map((x) => x.id)));
+  assert.deepEqual(order(["fan.office_fan_fan", "fan.bedroom_purifier"]), ["fan.office_fan_fan", "fan.bedroom_purifier"]);
+  assert.deepEqual(order(["fan.bedroom_purifier", "fan.office_fan_fan"]), ["fan.bedroom_purifier", "fan.office_fan_fan"]);
   assert.match(body, />By the bed</);
   assert.match(head, /class="ov-head"/);
   assert.doesNotMatch(head, /banner/);
