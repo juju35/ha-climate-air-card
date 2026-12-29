@@ -413,6 +413,13 @@ export class ClimateAirOverviewCard extends CaElement {
     if (!this._pointer) caRestoreFocus(this.shadowRoot, focus);
   }
 
+  // The on / off button of a device. A heat pump driven by a select has no on / off service: its card does it.
+  _power(x, cls) {
+    if (x.na || x.id.startsWith("select.")) return "";
+    const label = caEsc(`${this._t("toggle")} ${x.name}`);
+    return `<button class="${cls}${x.on ? " on" : ""}" data-toggle="${caEsc(x.id)}" title="${label}" aria-label="${label}" aria-pressed="${x.on}"><ha-icon icon="mdi:power"></ha-icon></button>`;
+  }
+
   // One device: its name and its state, or its alert, where the title and the count are; a tap unfolds its card.
   _lone(x) {
     const c = this._config;
@@ -424,9 +431,7 @@ export class ClimateAirOverviewCard extends CaElement {
       `<div class="pill" title="${caEsc(status)}"><span class="dot"></span><span class="stt">${caEsc(status)}</span></div></div>${sub ? `<div class="sub">${caEsc(sub)}</div>` : ""}</div>`;
     const icon = `<div class="badge"><ha-icon icon="${caEsc(c.icon || x.icon)}"></ha-icon></div>`;
     const hit = `<button class="hit" data-open="${caEsc(x.id)}" aria-expanded="${x.id === this._open}" aria-label="${caEsc(`${x.name} · ${x.text}`)}"></button>`;
-    // A heat pump driven by a select has no on / off service: its card does it.
-    const label = caEsc(`${this._t("toggle")} ${x.name}`);
-    const power = x.na || x.id.startsWith("select.") ? "" : `<button class="zoom pow${x.on ? " on" : ""}" data-toggle="${caEsc(x.id)}" title="${label}" aria-label="${label}" aria-pressed="${x.on}"><ha-icon icon="mdi:power"></ha-icon></button>`;
+    const power = this._power(x, "zoom pow");
     if (c.illustration !== false) return `<div class="lone">${this._banner([x], `${icon}${titles}`, `${hit}${power}`)}</div>`;
     const look = x.iconSet ? icon : `<div class="ic pic">${caPicture(x.kind, x.variant, x.art, "lone")}</div>`;
     return `<div class="ov-head lone dev${x.on ? " on" : ""}">${look}${titles}${hit}${power}</div>`;
@@ -519,9 +524,9 @@ export class ClimateAirOverviewCard extends CaElement {
     // button that does it, beside the on / off button and the chip (no button inside another).
     return (
       `<div class="${cls}" data-id="${caEsc(x.id)}" style="${style}" title="${caEsc(`${x.name} — ${x.text}`)}">` +
-      `<button class="ic ${x.iconSet ? x.anim : "pic"}" data-toggle="${caEsc(x.id)}" title="${caEsc(this._t("toggle"))}" aria-label="${caEsc(`${this._t("toggle")} ${x.name}`)}"${x.na ? " disabled" : ""}>${look}</button>` +
+      `<span class="ic ${x.iconSet ? x.anim : "pic"}">${look}</span>` +
       `<button class="name" data-open="${caEsc(x.id)}" aria-expanded="${x.id === this._open}">${caEsc(label)}</button>` +
-      `<span class="state">${caEsc(x.text)}</span><span class="sdot ${x.na ? "na" : x.alert ? x.alertLevel || "warn" : x.on ? "on" : "off"}" aria-hidden="true"></span>` +
+      `<span class="state">${caEsc(x.text)}</span>${this._power(x, "pw")}` +
       (x.alert
         ? `<span class="chips"><span class="chip ${x.alertLevel || "warn"}" data-more-info="${caEsc(x.alertEntity)}" role="button" tabindex="0"><ha-icon icon="${x.alertIcon || "mdi:air-filter"}"></ha-icon><span>${caEsc(x.alert)}</span></span></span>`
         : "") +
@@ -732,44 +737,43 @@ export const CA_OVERVIEW_STYLES = `
   .group ha-icon { --mdc-icon-size: 16px; flex-shrink: 0; }
   .group span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .grid { display: grid; grid-auto-flow: dense; grid-template-columns: repeat(var(--span, 1), minmax(0, 1fr)); gap: 6px; margin-top: 4px; }
-  @container (max-width: 340px) { .body.packed:not(.fixed) { grid-template-columns: minmax(0, 1fr); }
+  @container (max-width: 420px) { .body.packed:not(.fixed) { grid-template-columns: minmax(0, 1fr); }
     .body:not(.fixed) .grp { grid-column: auto; } .body:not(.fixed) .grid { grid-template-columns: minmax(0, 1fr); } }
   .empty { padding: 12px; margin-top: 8px; text-align: center; font-size: 13px; color: var(--secondary-text-color);
            border-radius: 10px; background: var(--secondary-background-color, transparent); }
 
-  .dev { --t: var(--ca-idle); position: relative; box-sizing: border-box; cursor: pointer; min-width: 0; display: grid; grid-template-columns: 28px minmax(0, 1fr);
-         grid-template-areas: "ic name" "ic state"; column-gap: 7px; align-items: center; align-content: center;
-         padding: 6px 16px 6px 7px; border-radius: 10px; background: var(--secondary-background-color, transparent); border: 1px solid transparent;
+  .dev { --t: var(--ca-idle); position: relative; box-sizing: border-box; cursor: pointer; min-width: 0; display: grid; grid-template-columns: 28px minmax(0, 1fr) auto;
+         grid-template-areas: "ic name pw" "ic state pw"; column-gap: 8px; align-items: center; align-content: center;
+         padding: 7px; border-radius: 10px; background: var(--secondary-background-color, transparent); border: 1px solid transparent;
          transition: background .2s, border-color .2s; outline: none; }
   /* Tile B look: a neutral background whatever the state — the state reads from the illustration, the coloured state
-     line and the status dot in the corner (red alert, amber warning, the device's colour while on, grey at rest). */
-  .dev:has(.chips) { grid-template-areas: "ic name" "ic state" "ic chips"; }
-  .sdot { position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--ca-idle); opacity: .55; }
-  .sdot.on { background: var(--t); opacity: 1; }
-  .sdot.warn { background: var(--ca-warn); opacity: 1; }
-  .sdot.alert { background: var(--error-color, #db4437); opacity: 1; }
+     line and the button, in the device's colour while on; an alert has its chip. */
+  .dev:has(.chips) { grid-template-areas: "ic name pw" "ic state pw" "ic chips chips"; }
   .dev.na { opacity: .6; }
   .dev:hover { background: color-mix(in srgb, var(--t) 14%, var(--secondary-background-color, transparent)); }
   .dev.sel { border-color: color-mix(in srgb, var(--primary-color) 60%, transparent); }
-  .ic { all: unset; grid-area: ic; align-self: center; cursor: pointer; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
-        color: var(--primary-text-color); background: transparent; box-sizing: border-box;
-        border: 1px solid color-mix(in srgb, var(--primary-text-color, #212121) 18%, transparent); transition: background .2s, color .2s; }
+  .ic { grid-area: ic; align-self: center; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+        color: var(--secondary-text-color); background: color-mix(in srgb, var(--t) 14%, transparent); box-sizing: border-box; }
+  .dev.on .ic { color: var(--t); }
   /* The tile's on / off button, as the cards' buttons (never filled): an outline at rest, a light accent tint on hover,
      the outline and the icon in the accent when on. */
-  .dev.on .ic { color: var(--t); border-color: color-mix(in srgb, var(--t) 60%, transparent); }
-  .ic:hover:not(:disabled) { background: color-mix(in srgb, var(--t) 8%, transparent); border-color: color-mix(in srgb, var(--t) 40%, transparent); }
-  .ic:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
+  .pw { all: unset; grid-area: pw; box-sizing: border-box; cursor: pointer; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+        color: var(--primary-text-color); border: 1px solid color-mix(in srgb, var(--primary-text-color, #212121) 18%, transparent); }
+  .pw ha-icon { --mdc-icon-size: 20px; display: flex; }
+  .pw:hover { background: color-mix(in srgb, var(--t) 8%, transparent); border-color: color-mix(in srgb, var(--t) 40%, transparent); }
+  .pw.on { color: color-mix(in srgb, var(--t) 75%, var(--primary-text-color, #212121)); border-color: color-mix(in srgb, var(--t) 55%, transparent); }
+  .pw:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
   .name:focus-visible, .chip[data-more-info]:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; border-radius: 4px; }
-  .ic:disabled { cursor: default; }
   .ic ha-icon { --mdc-icon-size: 16px; display: flex; }
-  .dev:has(.ic.pic) { grid-template-columns: 40px minmax(0, 1fr); padding: 5px 16px 5px 5px; }
-  .ic.pic { width: 40px; height: 46px; border-radius: 8px; background: none; border: none; grid-row: 1 / -1; overflow: visible; }
-  .dev.on .ic.pic, .ic.pic:hover { background: none; border: none; }
-  .ic.pic:hover .picture { transform: scale(1.06); }
-  .ic.pic .picture { width: 40px; height: 46px; transition: transform .2s; }
+  .dev:has(.ic.pic) { grid-template-columns: 48px minmax(0, 1fr) auto; }
+  .dev:has(.ic.pic) > .name { align-self: end; }
+  .dev:has(.ic.pic) > .state { align-self: start; }
+  /* A plate behind the drawing: a dark device still shows on a dark card. */
+  .ic.pic { width: 48px; height: 52px; border-radius: 10px; grid-row: 1 / -1; overflow: hidden; background: color-mix(in srgb, var(--primary-text-color, #212121) 9%, transparent); }
+  .ic.pic .picture { width: 40px; height: 46px; }
   .ic.pic .picture svg { filter: drop-shadow(0 1.5px 3px rgba(0,0,0,.2)); }
   /* A ceiling fan's picture is wide and flat (its light below it): drawn larger so its blades read in the tile. */
-  .ic.pic .picture.ceiling svg { transform: scale(1.45) translateY(4px); transform-origin: 50% 0; }
+  .ic.pic .picture.ceiling svg { transform: scale(1.15) translateY(4px); transform-origin: 50% 0; }
   .dev:not(.on) .ic.pic .picture { opacity: .8; }
   .ic.spin ha-icon { animation: ca-spin var(--ca-spin, 1s) linear infinite; }
   .ic.twirl ha-icon { animation: ca-spin 6s linear infinite; }
@@ -787,7 +791,7 @@ export const CA_OVERVIEW_STYLES = `
   /* In a narrow tile the alert takes the whole tile width, under the icon too: next to it, the 30 to 45 px left at
      156 px could not hold « Zamenite » or « Wymień » and cut them mid-word. */
   @container (max-width: 200px) {
-    .dev:has(.chips) { grid-template-areas: "ic name" "ic state" "chips chips"; }
+    .dev:has(.chips) { grid-template-areas: "ic name pw" "ic state pw" "chips chips chips"; }
     .dev:has(.chips) .ic.pic { grid-row: 1 / 3; }
   }
 

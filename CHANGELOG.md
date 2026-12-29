@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.37.0 - 2026-12-29
+
+### Features
+- **Overview**: a round button on each tile turns the device on or off, in its colour while it is on. It took a tap on the drawing, which nothing told; a tap there now unfolds the device, as on the rest of the tile.
+
+### Fixes
+- **Overview**: the blades of a ceiling fan no longer cover its state: each drawing has its plate. The dot in the corner of a tile is gone, the button and the alert say it.
+
 ## 2.36.0 - 2026-12-29
 
 ### Features
