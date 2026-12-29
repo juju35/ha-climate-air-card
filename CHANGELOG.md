@@ -4,6 +4,7 @@
 
 ### Features
 - **Overview card for one room**: `entities` shows these devices alone, each with its own name, kind and illustration if you like.
+- **Overview card with one device**: the header is its own, with its state or its alert and its power button; a tap unfolds its card.
 - **Overview card without its picture**: `illustration: false` gives it the classic header, as the other cards.
 
 ### Fixes
