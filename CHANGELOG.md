@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.38.0 - 2026-12-29
+
+### Features
+- **`fold`**: the overview folds on its header, with the button of the mini cards. `auto` unfolds it when a device is on. House Card (1.12.0 or later) uses it for the open rooms; nothing changes without it.
+
 ## 2.37.0 - 2026-12-29
 
 ### Features
