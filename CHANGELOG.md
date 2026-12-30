@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.39.1 - 2026-12-30
+
+### Fixes
+- **Overview**: a « Breezeless » air conditioner is on the wall of the header at its size, as the other wall units: it covered the whole picture.
+
 ## 2.39.0 - 2026-12-30
 
 ### Features

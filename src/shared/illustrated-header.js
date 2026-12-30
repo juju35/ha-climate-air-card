@@ -152,6 +152,9 @@ export const CA_BANNER_BOX = {
   ventilation: { mvhr: [4, 2, 72, 74], extract: [12, 4, 56, 70] },
 };
 
+/** Is it an air conditioner hung on the wall? */
+export const caOnWall = (kind, variant) => kind === "aircon" && ["split", "breezeless"].includes(variant || "split");
+
 // Where the device stands in the 200 × 80 room: a wall unit high on the wall, everything else on the floor (y 80),
 // as big as the room allows. Returns its box { x, y, w, h } and the crop of its picture.
 // `slot` ({ cx, maxW, maxH, wallH, wallY }) places it elsewhere, smaller: the overview's room holds several devices.
@@ -160,7 +163,7 @@ export function caBannerPlace(kind, variant, slot) {
   const vb = boxes[variant] || Object.values(boxes)[0] || [0, 0, 80, 94];
   // A ceiling fan hangs from the ceiling (y 0): drawn like a wall unit, high in the room, its light under it.
   const hang = kind === "fan" && variant === "ceiling";
-  const wall = (kind === "aircon" && ["split", "breezeless"].includes(variant || "split")) || hang;
+  const wall = caOnWall(kind, variant) || hang;
   const [maxW, maxH, cx] = slot
     ? [hang ? slot.maxW + 6 : slot.maxW, hang ? 30 : wall ? slot.wallH : slot.maxH, slot.cx]
     : hang

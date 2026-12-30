@@ -534,7 +534,7 @@ export class ClimateAirOverviewCard extends CaOverviewControls {
   // The overview's room: the window on the left, then the floor devices side by side (at most three, smaller under a
   // wall air conditioner), the wall unit high on the wall above them.
   _room(devices, night, inRoom = false) {
-    const isWall = (x) => x.kind === "aircon" && (x.variant || "split") === "split";
+    const isWall = (x) => caOnWall(x.kind, x.variant);
     const wallUnit = devices.find(isWall);
     const floor = devices.filter((x) => !isWall(x)).slice(0, 3);
     const slots = Math.max(floor.length, 1);
