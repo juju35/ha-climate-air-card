@@ -48,6 +48,24 @@ export class ClimateAirOverviewCard extends CaElement {
     return true;
   }
 
+  /**
+   * The drawings a device can have, for a page that builds this card for a room and lets them be chosen: `entry` is its entry in
+   * `entities`, `language` the one of their names. `auto`: the name of the one found by itself; `styles`: those the drawings need.
+   */
+  static pictures({ hass, entry, language }) {
+    const lang = caLang({ language }, hass);
+    const id = entry.entity;
+    const kind = CA_KINDS.includes(entry.type) ? entry.type : caKindOf(hass, id) || (id.startsWith("climate.") ? "aircon" : "fan");
+    const name = (v) => caT(lang, `ill_${v}`);
+    const draw = (v) => caPicture(kind, v, { running: false, state: "off" }, `p${v}`);
+    return {
+      options: ["illustration"],
+      auto: CA_ART[kind]?.variants ? name(caVariant(hass, kind, id)) : "",
+      styles: `${CA_ART_STYLES}${CA_ART[kind]?.styles || ""}`,
+      list: (CA_ART[kind]?.variants || []).map((value) => ({ option: "illustration", value, label: name(value), art: draw(value) })),
+    };
+  }
+
   constructor() {
     super();
     caFoldTaps(this);

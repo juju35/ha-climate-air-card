@@ -917,6 +917,16 @@ const overview = (config = {}, hass = makeHass()) => {
   return { el, body: part(el, ".body").innerHTML, head: part(el, ".head").innerHTML };
 };
 
+test("overview: the drawings of a device, for a page that lets them be chosen, by the kind it is", () => {
+  const { el } = overview();
+  const read = (entry) => el.constructor.pictures({ hass: makeHass(), entry, language: "en" });
+  const fan = read({ entity: "fan.office_fan_fan" });
+  assert.deepEqual([...fan.options], ["illustration"]);
+  assert.ok(fan.auto && fan.styles.includes(".picture") && fan.list.some((x) => x.value === "ceiling" && x.label === "Ceiling fan" && x.art.includes("<svg")));
+  assert.ok(read({ entity: "fan.office_fan_fan", type: "purifier" }).list.some((x) => x.value === "dyson"));
+  assert.equal(read({ entity: "fan.office_fan_fan", type: "heatpump" }).list.length, 0);
+});
+
 test("overview: `entities` shows these devices alone, with their own options; without a picture, the classic header", () => {
   const ids = (body) => [...body.matchAll(/class="dev[^"]*" data-id="([^"]+)"/g)].map((m) => m[1]).sort();
   const entities = ["fan.office_fan_fan", { entity: "fan.bedroom_purifier", name: "By the bed" }, "fan.gone"];
