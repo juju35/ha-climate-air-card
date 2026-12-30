@@ -36,7 +36,7 @@ export class CaOverviewControls extends CaElement {
     const mode = this._modeOf(x, st, role);
     const temp = this._tempOf(x, st);
     const bar = this._barOf(x, st, role, mode);
-    if (mode || temp || bar) x.controls = { mode, temp, bar };
+    if (mode || bar || (temp && !temp.range)) x.controls = { mode, temp, bar };
     if (x.on && x.controls) x.brief = this._brief(x, st);
     return x;
   }
@@ -88,10 +88,14 @@ export class CaOverviewControls extends CaElement {
     return make(presets, a.preset_mode, attr("preset_mode"), CA_PRESET_ICON, (preset_mode) => [["fan", x.on ? "set_preset_mode" : "turn_on", { entity_id: id, preset_mode }]]);
   }
 
-  // A single target: a low / high range has its own − / + in the device's card.
+  // A single target: a low / high range has its own − / + in the device's card. Without one for now (off, a mode that has none),
+  // they stay, paler: a tile that grew shorter would move the page up under the finger.
   _tempOf(x, st) {
     const a = st.attributes;
-    if (!x.id.startsWith("climate.") || !x.on || st.state === "fan_only" || a.temperature == null || caClimateRange(a)) return null;
+    if (!x.id.startsWith("climate.")) return null;
+    const can = a.supported_features || 0;
+    if (caClimateRange(a) || (a.temperature == null && !(can & 1) && can & 2)) return { range: true };
+    if (!x.on || st.state === "fan_only" || a.temperature == null) return a.temperature != null || can & 1 ? { v: a.temperature, idle: true } : null;
     const step = Number(a.target_temp_step) || (this._hass.config?.unit_system?.temperature === "°F" ? 1 : 0.5);
     return { v: this._hoped(x.id, "temp", Number(a.temperature)), step, min: Number(a.min_temp ?? 7), max: Number(a.max_temp ?? 35) };
   }
@@ -121,8 +125,10 @@ export class CaOverviewControls extends CaElement {
     const speedSelect = (s) =>
       s && named(this._t("speed"), s.attributes.options, s.state, (o) => caValueLabel(this._lang(), o, this._hass.formatEntityState?.(s, o)), (option) => [...turnOn, ["select", "select_option", { entity_id: s.entity_id, option }]]);
     if (domain === "climate") {
-      if (x.kind !== "aircon" || !x.on || !((a.supported_features || 0) & CA_CLIMATE_FAN_MODE)) return null;
-      return named(this._t("fan_mode"), a.fan_modes, a.fan_mode, (o) => caValueLabel(this._lang(), o, this._hass.formatEntityAttributeValue?.(st, "fan_mode", o)), (fan_mode) => [["climate", "set_fan_mode", { entity_id: id, fan_mode }]]);
+      if (x.kind !== "aircon" || !((a.supported_features || 0) & CA_CLIMATE_FAN_MODE)) return null;
+      const fan = named(this._t("fan_mode"), a.fan_modes, a.fan_mode, (o) => caValueLabel(this._lang(), o, this._hass.formatEntityAttributeValue?.(st, "fan_mode", o)), (fan_mode) => [["climate", "set_fan_mode", { entity_id: id, fan_mode }]]);
+      // Its speed does not turn it on: in which mode?
+      return fan && { ...fan, idle: !x.on };
     }
     if (x.kind === "humidifier") {
       if (domain === "humidifier" && a.humidity != null && x.variant !== "diffuser")
@@ -182,10 +188,10 @@ export class CaOverviewControls extends CaElement {
       sent,
       timer: setTimeout(() => {
         this._forget(id, what);
-        this._again();
+        this._again(id);
       }, CA_TEMP_SETTLE),
     });
-    this._again();
+    this._again(id);
   }
 
   _forget(id, what) {
@@ -194,8 +200,9 @@ export class CaOverviewControls extends CaElement {
     this._hopes?.delete(key);
   }
 
-  _again() {
-    this._sig = null;
+  // This tile written again, even the same: a drag has painted its bar.
+  _again(id) {
+    (this._redo ||= new Set()).add(id);
     this._render();
   }
 
@@ -205,7 +212,7 @@ export class CaOverviewControls extends CaElement {
       for (const call of calls) await this._hass.callService(...call);
     } catch {
       this._forget(id, what);
-      this._again();
+      this._again(id);
     }
   }
 
@@ -223,8 +230,10 @@ export class CaOverviewControls extends CaElement {
   // The service is called once the taps stop.
   _stepTemp(id, dir) {
     const temp = this._controlsOf(id)?.temp;
-    if (!temp) return;
+    if (!temp || temp.idle || temp.range) return;
     const v = +Math.min(temp.max, Math.max(temp.min, Math.round((temp.v + dir * temp.step) / temp.step) * temp.step)).toFixed(2);
+    // At its limit
+    if (v === temp.v) return;
     this._hope(id, "temp", v, false);
     this._later(`${id} temp`, CA_TEMP_DEBOUNCE, () => {
       this._hope(id, "temp", v);
@@ -258,15 +267,20 @@ export class CaOverviewControls extends CaElement {
   _watchBars() {
     const root = this.shadowRoot;
     const bar = (ev) => ev.composedPath?.().find((n) => n.dataset?.bar);
+    // The bar of a press: that of one finger, whatever the others do meanwhile
+    const held = (ev) => (this._drag?.pointer === ev.pointerId ? this._drag : null);
     root.addEventListener("pointerdown", (ev) => {
+      if (this._drag?.moving) return;
       this._dragged = false;
+      // The browser closes the list on this press, before the click
+      this._shut = this._menuFor();
       this._drag = null;
       const el = !ev.button && bar(ev);
       const own = el && this._controlsOf(el.dataset.bar)?.bar;
-      if (own) this._drag = { el, own, id: el.dataset.bar, x: ev.clientX, y: ev.clientY, v: own.v, moving: false };
+      if (own && !own.idle) this._drag = { pointer: ev.pointerId, el, own, id: el.dataset.bar, x: ev.clientX, y: ev.clientY, v: own.v, moving: false };
     });
     root.addEventListener("pointermove", (ev) => {
-      const d = this._drag;
+      const d = held(ev);
       if (!d) return;
       if (!d.moving) {
         const far = Math.abs(ev.clientX - d.x);
@@ -278,31 +292,40 @@ export class CaOverviewControls extends CaElement {
       d.v = d.own.near(Math.min(1, Math.max(0, (ev.clientX - r.left) / Math.max(1, r.width))));
       this._paintBar(d.el, d.own, d.v);
     });
-    root.addEventListener("pointerup", () => {
-      const d = this._drag;
+    root.addEventListener("pointerup", (ev) => {
+      const d = held(ev);
+      if (!d) return;
       this._drag = null;
-      if (d?.moving) this._setBar(d.id, d.own, d.v);
+      if (d.moving) this._setBar(d.id, d.own, d.v);
     });
     // The page scrolls instead
-    root.addEventListener("pointercancel", () => {
-      const d = this._drag;
+    root.addEventListener("pointercancel", (ev) => {
+      const d = held(ev);
+      if (!d) return;
       this._drag = null;
-      if (d?.moving) this._paintBar(d.el, d.own, d.own.v);
+      if (d.moving) this._again(d.id);
     });
     root.addEventListener("keydown", (ev) => {
+      if (this._menuKey(ev)) return;
       const el = bar(ev);
       const own = el && this._controlsOf(el.dataset.bar)?.bar;
       const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 5, PageDown: -5, Home: -1e6, End: 1e6 }[ev.key];
-      if (!own || !by) return;
+      if (!own || own.idle || !by) return;
       ev.preventDefault();
       const id = el.dataset.bar;
       const v = Math.min(own.max, Math.max(own.min, own.v + by * own.step));
+      if (v === own.v && !own.off) return;
       this._hope(id, "bar", v, false);
       this._later(`${id} bar`, OC_KEYS_MS, () => this._setBar(id, own, v));
     });
   }
 
   _setBar(id, own, v) {
+    // Back where it was. A pale one says who picks the speed: the same by hand is another setting
+    if (v === own.v && !own.off && !own.soft) {
+      this._again(id);
+      return;
+    }
     this._hope(id, "bar", v);
     this._order(id, "bar", own.send(v));
   }
@@ -324,11 +347,8 @@ export class CaOverviewControls extends CaElement {
       this._tap(id);
       return;
     }
-    const color = this._items.find((x) => x.id === id).color;
-    menu.style.setProperty("--t", color);
-    menu.innerHTML = mode.list
-      .map((o) => `<button role="menuitemradio" aria-checked="${o.on}" data-pick="${caEsc(id)}" data-value="${caEsc(o.value)}"><ha-icon icon="${caEsc(o.icon)}"></ha-icon><span>${caEsc(o.label)}</span>${o.on ? '<ha-icon icon="mdi:check"></ha-icon>' : ""}</button>`)
-      .join("");
+    this._menuId = id;
+    this._drawModes(menu);
     menu.showPopover();
     const r = button.getBoundingClientRect();
     const under = r.bottom + 4;
@@ -339,6 +359,40 @@ export class CaOverviewControls extends CaElement {
     // It does not follow the page
     this._onScrolled ||= (ev) => !ev.composedPath().includes(this.shadowRoot.querySelector(".modes")) && this._closeModes();
     window.addEventListener("scroll", this._onScrolled, { capture: true, passive: true });
+  }
+
+  /** The device whose list is open. */
+  _menuFor() {
+    return this.shadowRoot?.querySelector(".modes")?.matches?.(":popover-open") ? this._menuId : null;
+  }
+
+  // The list follows the device while it is open.
+  _drawModes(menu) {
+    const x = this._items.find((o) => o.id === this._menuId);
+    if (!x?.controls?.mode) {
+      this._closeModes();
+      return;
+    }
+    menu.style.setProperty("--t", x.color);
+    caMorph(
+      menu,
+      x.controls.mode.list
+        .map((o) => `<button role="menuitemradio" tabindex="-1" aria-checked="${o.on}" data-key="${caEsc(o.value)}" data-pick="${caEsc(x.id)}" data-value="${caEsc(o.value)}"><ha-icon icon="${caEsc(o.icon)}"></ha-icon><span>${caEsc(o.label)}</span>${o.on ? '<ha-icon icon="mdi:check"></ha-icon>' : ""}</button>`)
+        .join(""),
+    );
+  }
+
+  // The arrow keys go through the list; Tab leaves it.
+  _menuKey(ev) {
+    const now = ev.composedPath?.().find((n) => n.dataset?.pick);
+    if (!now) return false;
+    if (ev.key === "Tab") this._closeModes();
+    const all = [...now.parentNode.children];
+    const to = { ArrowDown: all.indexOf(now) + 1, ArrowUp: all.indexOf(now) - 1, Home: 0, End: -1 }[ev.key];
+    if (to === undefined) return false;
+    ev.preventDefault();
+    all.at(to % all.length).focus();
+    return true;
   }
 
   _closeModes() {
@@ -362,35 +416,46 @@ export class CaOverviewControls extends CaElement {
       return true;
     }
     const mode = at("mode");
-    if (mode) this._openModes(mode.dataset.mode, mode);
+    if (mode) {
+      const shut = [this._shut, this._menuFor()].includes(mode.dataset.mode);
+      this._shut = null;
+      if (shut) this._closeModes();
+      else this._openModes(mode.dataset.mode, mode);
+    }
     const step = at("step");
     if (step) this._stepTemp(step.dataset.step, Number(step.dataset.dir));
     return !!(mode || step);
   }
 
   _controlsHtml(x) {
-    if (!x.controls) return "";
+    // Not to be reached: the room its controls had is kept, or the page would move up
+    const kept = (this._kept ||= new Map());
+    if (!x.controls) return x.na && kept.has(x.id) ? `<div class="ctl gone" inert>${kept.get(x.id)}</div>` : "";
     const { mode, temp, bar } = x.controls;
     const id = caEsc(x.id);
     const named = (text) => caEsc(`${text} · ${x.name}`);
     const button = mode
       ? `<button class="mode" data-mode="${id}" aria-haspopup="menu" aria-label="${named(`${this._t("mode")}${this._t("colon")}${mode.cur.label}`)}"><ha-icon icon="${caEsc(mode.cur.icon)}"></ha-icon><span>${caEsc(mode.cur.label)}</span><ha-icon class="down" icon="mdi:chevron-down"></ha-icon></button>`
       : "";
-    const round = (dir, key, icon) => `<button class="stp" data-step="${id}" data-dir="${dir}" aria-label="${named(this._t(key))}"><ha-icon icon="${icon}"></ha-icon></button>`;
-    const steps = temp ? `<div class="steps">${round(-1, "temp_down", "mdi:minus")}<span class="tv">${caFmtNum(this._intlLang(), temp.v)}°</span>${round(1, "temp_up", "mdi:plus")}</div>` : "";
+    const round = (dir, key, icon) => `<button class="stp" data-step="${id}" data-dir="${dir}" aria-label="${named(this._t(key))}"${temp.idle ? " disabled" : ""}><ha-icon icon="${icon}"></ha-icon></button>`;
+    const steps = temp && !temp.range ? `<div class="steps${temp.idle ? " idle" : ""}">${round(-1, "temp_down", "mdi:minus")}<span class="tv">${temp.v == null ? "–" : `${caFmtNum(this._intlLang(), temp.v)}°`}</span>${round(1, "temp_up", "mdi:plus")}</div>` : "";
     let track = "";
     if (bar) {
       const text = bar.off ? "–" : bar.text(bar.v);
       const notches = Array.from({ length: Math.max(0, (bar.notches || 0) - 1) }, (_, i) => `<i style="left:${+(((i + 1) * 100) / bar.notches).toFixed(2)}%"></i>`).join("");
-      track = `<div class="bar${bar.soft ? " soft" : ""}" role="slider" tabindex="0" data-bar="${id}" aria-label="${named(bar.label)}" aria-valuemin="${bar.min}" aria-valuemax="${bar.max}" aria-valuenow="${bar.v}" aria-valuetext="${caEsc(text)}"><span class="fill" style="width:${bar.off ? 0 : +bar.at(bar.v).toFixed(2)}%"></span>${notches}</div><span class="v">${caEsc(text)}</span>`;
+      track = `<div class="bar${bar.soft ? " soft" : ""}${bar.idle ? " idle" : ""}" role="slider" ${bar.idle ? 'aria-disabled="true"' : 'tabindex="0"'} data-bar="${id}" aria-label="${named(bar.label)}" aria-valuemin="${bar.min}" aria-valuemax="${bar.max}" aria-valuenow="${bar.v}" aria-valuetext="${caEsc(text)}"><span class="fill" style="width:${bar.off ? 0 : +bar.at(bar.v).toFixed(2)}%"></span>${notches}</div><span class="v">${caEsc(text)}</span>`;
     }
-    const rows = steps ? [button + steps, track] : [button + track];
-    return `<div class="ctl">${rows.filter(Boolean).map((row) => `<div class="cr">${row}</div>`).join("")}</div>`;
+    const rows = (temp ? [button + steps, track] : [button + track]).filter(Boolean).map((row) => `<div class="cr">${row}</div>`).join("");
+    kept.set(x.id, rows);
+    return `<div class="ctl">${rows}</div>`;
   }
 }
 
 export const CA_CONTROLS_STYLES = `
   .ctl { grid-column: 1 / -1; min-width: 0; margin-top: 10px; display: flex; flex-direction: column; gap: 10px; }
+  .ctl.gone { visibility: hidden; }
+  .ctl .idle { opacity: .45; cursor: default; }
+  .ctl .stp:disabled { cursor: default; background: none; }
   .ctl .cr { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 24px; }
   .ctl .mode, .ctl .stp { all: unset; box-sizing: border-box; cursor: pointer; height: 36px; border-radius: 18px; border: 1px solid color-mix(in srgb, var(--primary-text-color, #212121) 18%, transparent);
                 color: var(--primary-text-color); -webkit-tap-highlight-color: transparent; }

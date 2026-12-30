@@ -205,3 +205,114 @@ test("the arrow keys move a bar, and the focus stays on it", { skip }, async () 
   assert.equal(await page.evaluate(() => window.el.shadowRoot.activeElement?.dataset.bar), "fan.ceiling_fan");
   await page.close();
 });
+
+const AC = "climate.air_conditioner";
+const change = (page, ...args) => page.evaluate((a) => window.set(...a), args);
+// Presses told to the page as a touch screen would, by finger
+const touch = (page, id, steps) =>
+  page.evaluate(([id, steps]) => {
+    const tile = window.el.shadowRoot.querySelector(`.dev[data-id="${id}"]`);
+    const bar = tile.querySelector(".bar");
+    bar.setPointerCapture = () => {};
+    const r = bar.getBoundingClientRect();
+    for (const [type, pointerId, share, at] of steps)
+      (at ? tile.querySelector(at) : bar).dispatchEvent(new PointerEvent(type, { bubbles: true, composed: true, pointerId, clientX: r.left + r.width * share, clientY: r.top + 4 }));
+  }, [id, steps]);
+
+test("a tile keeps its height, turned off, in a mode without a target or not to be reached: the page never goes up", { skip }, async () => {
+  const page = await open({ entities: ["humidifier.bedroom_humidifier", AC], columns: 1 }, {}, { midea: true });
+  await page.evaluate(() => {
+    document.documentElement.style.overflowAnchor = "none";
+    document.body.insertAdjacentHTML("afterbegin", '<div style="height: 1200px"></div>');
+    document.body.lastElementChild.remove();
+    window.scrollTo(0, 1e6);
+  });
+  const at = () => page.evaluate(() => [window.scrollY, window.el.offsetHeight]);
+  const before = await at();
+  assert.ok(before[0] > 0);
+  await change(page, AC, "off");
+  assert.deepEqual(await at(), before);
+  assert.equal(await page.tile(AC).locator(".stp:disabled").count(), 2);
+  assert.equal(await page.tile(AC).locator('.bar[aria-disabled="true"]').count(), 1);
+  await touch(page, AC, [["pointerdown", 1, 0.1], ["pointermove", 1, 0.9], ["pointerup", 1, 0.9]]);
+  assert.deepEqual(await page.calls(), []);
+  await change(page, AC, "fan_only", { temperature: null });
+  assert.deepEqual(await at(), before);
+  await change(page, AC, "unavailable");
+  assert.deepEqual(await at(), before);
+  assert.equal(await page.tile(AC).locator(".mode").isVisible(), false);
+  await change(page, AC, "cool", { temperature: 22 });
+  assert.deepEqual(await at(), before);
+  await page.close();
+});
+
+test("a device that changes writes its own tile, no other", { skip }, async () => {
+  const page = await open();
+  const seen = await page.evaluate(async () => {
+    const tiles = new Set();
+    const o = new MutationObserver((list) => {
+      for (const m of list) tiles.add((m.target.closest ? m.target : m.target.parentElement).closest(".dev")?.dataset.id ?? "else");
+    });
+    let read = 0;
+    const { set } = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML");
+    Object.defineProperty(HTMLTemplateElement.prototype, "innerHTML", { configurable: true, set(v) { read++; set.call(this, v); } });
+    o.observe(window.el.shadowRoot, { subtree: true, childList: true, attributes: true, characterData: true });
+    window.set("climate.air_conditioner", undefined, { current_temperature: 18 });
+    await new Promise((r) => setTimeout(r, 50));
+    return { tiles: [...tiles], read };
+  });
+  assert.deepEqual(seen, { tiles: [AC], read: 1 });
+  await page.close();
+});
+
+test("the button of the modes closes its list too, which follows the device and the arrow keys", { skip }, async () => {
+  const page = await open();
+  const shown = () => page.evaluate(() => window.el.shadowRoot.querySelector(".modes").matches(":popover-open"));
+  const button = page.tile(AC).locator(".mode");
+  await button.click();
+  assert.equal(await shown(), true);
+  const box = await button.boundingBox();
+  await page.mouse.click(box.x + 8, box.y + 8);
+  assert.equal(await shown(), false);
+  await button.click();
+  assert.equal(await shown(), true);
+  const focus = () => page.evaluate(() => window.el.shadowRoot.activeElement?.dataset.value);
+  await page.keyboard.press("Home");
+  const first = await focus();
+  await page.keyboard.press("ArrowUp");
+  assert.notEqual(await focus(), first);
+  await page.keyboard.press("ArrowDown");
+  assert.equal(await focus(), first);
+  await change(page, AC, "heat");
+  assert.deepEqual(await page.evaluate(() => [...window.el.shadowRoot.querySelectorAll('.modes [aria-checked="true"]')].map((b) => b.dataset.value)), ["heat"]);
+  assert.equal(await focus(), first);
+  await page.close();
+});
+
+test("another finger changes nothing to the one on a bar; a drag that the page takes back leaves the tile as it was", { skip }, async () => {
+  const page = await open();
+  const fan = "fan.ceiling_fan";
+  await touch(page, fan, [["pointerdown", 1, 0.1], ["pointermove", 1, 0.95], ["pointerdown", 2, 0, ".name"], ["pointerup", 2, 0, ".name"], ["pointerup", 1, 0.95]]);
+  assert.deepEqual(await page.calls(), [["fan", "set_percentage", { entity_id: fan, percentage: 100 }]]);
+  const off = "fan.office_fan_fan";
+  const look = () => page.evaluate((id) => window.el.shadowRoot.querySelector(`.dev[data-id="${id}"] .ctl`).outerHTML, off);
+  const before = await look();
+  await touch(page, off, [["pointerdown", 1, 0.1], ["pointermove", 1, 0.7]]);
+  assert.notEqual(await look(), before);
+  await touch(page, off, [["pointercancel", 1, 0]]);
+  await page.waitForTimeout(50);
+  assert.equal(await look(), before);
+  assert.deepEqual(await page.calls(), []);
+  await page.close();
+});
+
+test("nothing is sent at the limit, nor for a bar put back where it was", { skip }, async () => {
+  const page = await open({}, { [AC]: { temperature: 30, max_temp: 30 } });
+  await change(page, AC, "cool", { temperature: 30, max_temp: 30 });
+  await page.tile(AC).locator('.stp[data-dir="1"]').click();
+  await (await page.drag("fan.ceiling_fan", 0.48))();
+  await page.waitForTimeout(1000);
+  assert.deepEqual(await page.calls(), []);
+  assert.equal(await page.tile("fan.ceiling_fan").locator(".v").textContent(), "50 %");
+  await page.close();
+});

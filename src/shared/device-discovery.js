@@ -183,6 +183,14 @@ export const caMorph = (root, html) => {
   caPatchChildren(root, tpl.content);
 };
 
+/** An element brought in line with its markup, itself included. */
+export const caMorphOne = (el, html) => {
+  const tpl = document.createElement("template");
+  tpl.innerHTML = html;
+  caPatchAttrs(el, tpl.content.firstElementChild);
+  caPatchChildren(el, tpl.content.firstElementChild);
+};
+
 // The card's markup into `target`: patched in place in a shadow root, written at once in a detached element.
 export const caWrite = (target, html) => {
   if (typeof ShadowRoot !== "undefined" && target instanceof ShadowRoot) caMorph(target, html);
