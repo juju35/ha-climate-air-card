@@ -316,3 +316,18 @@ test("nothing is sent at the limit, nor for a bar put back where it was", { skip
   assert.equal(await page.tile("fan.ceiling_fan").locator(".v").textContent(), "50 %");
   await page.close();
 });
+
+test("the header holds an air conditioner of any model, at its size", { skip }, async () => {
+  const variants = ["split", "portable", "window", "portasplit", "breezeless", "console", "window_box", "portable_duo"];
+  for (const illustration of variants) {
+    const page = await open({ entities: [{ entity: AC, illustration }, "fan.ceiling_fan"] }, {}, { midea: true });
+    const { scene, device } = await page.evaluate(() => {
+      const box = (el) => el.getBoundingClientRect();
+      const root = window.el.shadowRoot;
+      return { scene: box(root.querySelector(".bscene")).height, device: box(root.querySelector(".bdev.k-aircon > svg")).height };
+    });
+    assert.doesNotMatch(await page.evaluate(() => window.el.shadowRoot.querySelector(".head").innerHTML), /NaN/, illustration);
+    assert.ok(device > 10 && device < scene, `${illustration}: ${device} of ${scene}`);
+    await page.close();
+  }
+});
