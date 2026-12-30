@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.39.0 - 2026-12-30
+
+### Features
+- **Overview: each device is set from its tile**, as the lights are in Light Card. Its mode, named, opens the list of its modes; an air conditioner or a heat pump has its target between − and +; a bar sets the speed, the humidity to reach or the intensity of a diffuser. It is dragged, so that scrolling the page changes nothing. `show_controls: false` (also in the visual editor) leaves the tiles as they were.
+
 ## 2.38.1 - 2026-12-29
 
 ### Fixes

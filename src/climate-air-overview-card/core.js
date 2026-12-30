@@ -34,7 +34,7 @@ const caFold = (card, many, awake, label) => {
   return folds ? `<button class="ovfold" data-k="fold" aria-expanded="${!card._folded}" aria-label="${label}"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="out" d="${OV_FOLD_OUT}"/><path class="in" d="${OV_FOLD_IN}"/></svg><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>` : "";
 };
 
-export class ClimateAirOverviewCard extends CaElement {
+export class ClimateAirOverviewCard extends CaOverviewControls {
   static getConfigElement() {
     return document.createElement("climate-air-overview-card-editor");
   }
@@ -78,12 +78,13 @@ export class ClimateAirOverviewCard extends CaElement {
       this.attachShadow({ mode: "open" });
       this.shadowRoot.addEventListener("click", (ev) => this._onClick(ev));
       this._watchPress(() => this._render());
+      this._watchBars();
       this.shadowRoot.addEventListener("keydown", (ev) => {
         this._pointer = false;
         caChipKey(this, ev);
       });
     }
-    this._sig = this._folded = null;
+    this._sig = this._folded = this._kept = null;
     this._detail = null;
     this._render();
   }
@@ -104,6 +105,7 @@ export class ClimateAirOverviewCard extends CaElement {
   disconnectedCallback() {
     super.disconnectedCallback();
     this._outside.off();
+    this._leaveControls();
     // Left (another dashboard view, a conditional card hidden): back to the devices that are on, compact.
     this._open = null;
     this._zoomed = false;
@@ -134,7 +136,7 @@ export class ClimateAirOverviewCard extends CaElement {
     const order = [...(this._only || [])];
     return [...kinds]
       .filter(([id]) => !exclude.has(id) && (!this._only || this._only.has(id)))
-      .map(([id, kind]) => this._item(id, kind, over[id] || {}, c.icons || {}, c.illustrations || {}))
+      .map(([id, kind]) => this._withControls(this._item(id, kind, over[id] || {}, c.icons || {}, c.illustrations || {})))
       .sort((a, b) => (this._only ? order.indexOf(a.id) - order.indexOf(b.id) : a.name.localeCompare(b.name)));
   }
 
@@ -290,7 +292,8 @@ export class ClimateAirOverviewCard extends CaElement {
         const ent = (role) => roleSt(role);
         const t = { o: caNum(ent("air_outdoor_temp")), s: caNum(ent("air_supply_temp")), e: caNum(ent("air_extract_temp")) };
         const eff = item.on ? caVentEfficiency(caNum(ent("efficiency")), t) : null;
-        item.text = item.on ? [preset || `${Math.round(pct)} %`, eff != null ? `${this._t("efficiency")} ${caFmtNum(this._intlLang(), eff, 0)} %` : ""].filter(Boolean).join(" · ") : this._t("st_off");
+        item.recovers = eff != null ? `${this._t("efficiency")} ${caFmtNum(this._intlLang(), eff, 0)} %` : "";
+        item.text = item.on ? [preset || `${Math.round(pct)} %`, item.recovers].filter(Boolean).join(" · ") : this._t("st_off");
         item.color = item.on ? CA_FAN_COLOR : CA_IDLE;
         item.anim = item.on ? "spin" : "";
         item.spin = caSpin(pct);
@@ -378,14 +381,17 @@ export class ClimateAirOverviewCard extends CaElement {
     // registry does: comparing those references covers everything the tiles show, with nothing serialized.
     const h = this._hass;
     const sig = [this._lang(), this._open, this._zoomed, h.themes?.darkMode, c, h.entities, h.devices, h.areas, h.config, ...all.flatMap((x) => [x.id, ...x.sts])];
-    if (this._sig && sig.length === this._sig.length && sig.every((v, i) => v === this._sig[i])) return;
+    // The tiles to write again whatever they say (see _again)
+    const redo = this._redo;
+    this._redo = null;
+    if (!redo && this._sig && sig.length === this._sig.length && sig.every((v, i) => v === this._sig[i])) return;
     const asked = !this._sig;
     this._sig = sig;
     const focus = caFocusKey(this.shadowRoot.activeElement);
 
     if (!this.shadowRoot.querySelector("ha-card")) {
       const art = CA_KINDS.map((k) => CA_ART[k]?.styles || "").join("");
-      this.shadowRoot.innerHTML = `<style>${CA_ART_STYLES}${art}${CA_BANNER_STYLES}${CA_OVERVIEW_STYLES}</style><ha-card><div class="head"></div><div class="panel" data-ca-own hidden></div><div class="body"></div></ha-card>`;
+      this.shadowRoot.innerHTML = `<style>${CA_ART_STYLES}${art}${CA_BANNER_STYLES}${CA_OVERVIEW_STYLES}${CA_CONTROLS_STYLES}</style><ha-card><div class="head"></div><div class="panel" data-ca-own hidden></div><div class="body"></div></ha-card><div class="modes" role="menu" popover></div>`;
     }
     const card = this.shadowRoot.querySelector("ha-card");
     const on = all.filter((x) => x.on);
@@ -412,7 +418,9 @@ export class ClimateAirOverviewCard extends CaElement {
     const head = lone ? this._lone(lone) : c.illustration === false ? `<div class="ov-head">${badge}${titles}${zoom}${chevron}</div>` : this._banner(all, `${badge}${titles}`, zoom + chevron);
     const cols = c.columns || 2;
     // Each group takes as many columns as it has devices, so small groups sit side by side instead of leaving half a row empty.
-    const tiles = lone
+    const drawn = new Map(lone ? [] : shown.map((x) => [x.id, this._tile(x, `${x.kind}-${all.indexOf(x)}`)]));
+    // Around them, each tile by its place
+    const frame = lone
       ? ""
       : !shown.length
         ? `<div class="empty">${caEsc(this._t(all.length ? "nothing_on" : "no_devices"))}</div>`
@@ -420,23 +428,31 @@ export class ClimateAirOverviewCard extends CaElement {
             .map(
               ([title, items]) =>
                 `<div class="grp" style="--span:${Math.min(items.length, cols)}">${title ? `<div class="group"><ha-icon icon="${caEsc(this._groupIcon(items[0]))}"></ha-icon><span>${caEsc(title)}</span></div>` : ""}` +
-                `<div class="grid">${items.map((x) => this._tile(x, `${x.kind}-${all.indexOf(x)}`)).join("")}</div></div>`,
+                `<div class="grid">${items.map((x) => `\0${x.id}\0`).join("")}</div></div>`,
             )
             .join("");
-    // Drawn the same (a state that changed in something the card does not show): nothing to write, nor to measure again.
-    const content = [level, tint, head, tiles].join("\n");
-    if (asked || content !== this._content) {
-      this._content = content;
+    // Only what changed is written, a tile at a time: drawn the same (a state that changed in something the card does not
+    // show), nothing is, nor measured again.
+    const last = (!asked && this._last) || {};
+    this._last = { look: `${level} ${tint}`, head, frame, drawn };
+    if (last.look !== this._last.look) {
       card.style.setProperty("--lone", tint);
       card.className = c.fold == null ? level : `${level} folds`;
-      caMorph(card.querySelector(".head"), head);
-      this._fitPills();
-      const body = card.querySelector(".body");
+    }
+    if (last.head !== head) caMorph(card.querySelector(".head"), head);
+    if (last.head !== head || last.look !== this._last.look) this._fitPills();
+    const body = card.querySelector(".body");
+    if (last.frame !== frame || !body.childNodes) {
       body.style.setProperty("--cols", cols);
       body.classList.toggle("fixed", !!c.columns);
       body.classList.toggle("packed", !!shown.length && !lone);
-      caMorph(body, tiles);
+      caMorph(body, frame.replace(/\0([^\0]+)\0/g, (_, id) => drawn.get(id)));
+    } else if (drawn.size) {
+      const changed = new Set([...drawn.keys()].filter((id) => redo?.has(id) || drawn.get(id) !== last.drawn.get(id)));
+      for (const el of changed.size ? body.querySelectorAll(".dev") : []) if (changed.has(el.dataset.id)) caMorphOne(el, drawn.get(el.dataset.id));
     }
+    const menu = this._menuFor() && this.shadowRoot.querySelector(".modes");
+    if (menu) this._drawModes(menu);
 
     this._fillPanel(all.find((x) => x.id === this._open));
     // The focus is put back for the keyboard only: after a mouse click, it would draw the focus ring.
@@ -556,17 +572,18 @@ export class ClimateAirOverviewCard extends CaElement {
       `<div class="${cls}" data-id="${caEsc(x.id)}" style="${style}" title="${caEsc(`${x.name} — ${x.text}`)}">` +
       `<span class="ic ${x.iconSet ? x.anim : "pic"}">${look}</span>` +
       `<button class="name" data-open="${caEsc(x.id)}" aria-expanded="${x.id === this._open}">${caEsc(label)}</button>` +
-      `<span class="state">${caEsc(x.text)}</span>${this._power(x, "pw")}` +
+      `<span class="state">${caEsc(x.brief || x.text)}</span>${this._power(x, "pw")}` +
       (x.alert
         ? `<span class="chips"><span class="chip ${x.alertLevel || "warn"}" data-more-info="${caEsc(x.alertEntity)}" role="button" tabindex="0"><ha-icon icon="${x.alertIcon || "mdi:air-filter"}"></ha-icon><span>${caEsc(x.alert)}</span></span></span>`
         : "") +
-      "</div>"
+      `${this._controlsHtml(x)}</div>`
     );
   }
 
   _onClick(ev) {
     this._pressClicked(ev);
     const path = ev.composedPath();
+    if (this._controlClicked(path)) return;
     if (path.some((n) => n.classList?.contains("panel"))) return;
     const zoom = path.find((n) => n.dataset?.action === "zoom");
     if (zoom) {
