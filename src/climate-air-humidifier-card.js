@@ -321,7 +321,7 @@ class ClimateAirHumidifierCard extends CaCard {
 
   // A diffuser shows a scent icon.
   _kindIcon(r) {
-    return caIsDiffuser(caVariant(this._hass, "humidifier", r.id, this._config.illustration)) ? "mdi:scent" : null;
+    return caIsDiffuser(caVariant(this._hass, "humidifier", r.id, this._config.picture || this._config.illustration)) ? "mdi:scent" : null;
   }
 
   _extraIds(r) {
@@ -333,7 +333,7 @@ class ClimateAirHumidifierCard extends CaCard {
     const ent = r.ent;
     const st = this._st(r.id);
     const a = st.attributes;
-    const variant = caVariant(this._hass, "humidifier", r.id, c.illustration);
+    const variant = caVariant(this._hass, "humidifier", r.id, c.picture || c.illustration);
     const diffuser = caIsDiffuser(variant);
     const hs = caHumidifierState(st, (role) => this._st(ent[role]), variant);
     const cur = a.current_humidity != null ? Number(a.current_humidity) : this._num(ent.humidity);

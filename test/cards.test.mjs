@@ -917,6 +917,24 @@ const overview = (config = {}, hass = makeHass()) => {
   return { el, body: part(el, ".body").innerHTML, head: part(el, ".head").innerHTML };
 };
 
+test("`picture`: the drawing of the device, without the illustrated header too", () => {
+  const draw = (config) => mount(lib, "climate-air-aircon-mini-card", { entity: "climate.air_conditioner", ...config }, makeHass()).shadowRoot.innerHTML.replace(/<style>[\s\S]*?<\/style>/g, "").replace(/-b?\d+(?=[")])/g, "");
+  const plain = draw({ illustration: false });
+  assert.doesNotMatch(plain, /class="banner/);
+  assert.notEqual(draw({ illustration: false, picture: "portasplit" }), plain);
+  assert.equal(draw({ picture: "portasplit" }), draw({ illustration: "portasplit" }));
+});
+
+test("overview: the drawings of a device, for a page that lets them be chosen, by the kind it is", () => {
+  const { el } = overview();
+  const read = (entry) => el.constructor.pictures({ hass: makeHass(), entry, language: "en" });
+  const fan = read({ entity: "fan.office_fan_fan" });
+  assert.deepEqual([...fan.options], ["illustration"]);
+  assert.ok(fan.auto && fan.styles.includes(".picture") && fan.list.some((x) => x.value === "ceiling" && x.label === "Ceiling fan" && x.art.includes("<svg")));
+  assert.ok(read({ entity: "fan.office_fan_fan", type: "purifier" }).list.some((x) => x.value === "dyson"));
+  assert.equal(read({ entity: "fan.office_fan_fan", type: "heatpump" }).list.length, 0);
+});
+
 test("overview: `entities` shows these devices alone, with their own options; without a picture, the classic header", () => {
   const ids = (body) => [...body.matchAll(/class="dev[^"]*" data-id="([^"]+)"/g)].map((m) => m[1]).sort();
   const entities = ["fan.office_fan_fan", { entity: "fan.bedroom_purifier", name: "By the bed" }, "fan.gone"];

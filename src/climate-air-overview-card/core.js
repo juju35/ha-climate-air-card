@@ -48,6 +48,24 @@ export class ClimateAirOverviewCard extends CaOverviewControls {
     return true;
   }
 
+  /**
+   * The drawings a device can have, for a page that builds this card for a room and lets them be chosen: `entry` is its entry in
+   * `entities`, `language` the one of their names. `auto`: the name of the one found by itself; `styles`: those the drawings need.
+   */
+  static pictures({ hass, entry, language }) {
+    const lang = caLang({ language }, hass);
+    const id = entry.entity;
+    const kind = CA_KINDS.includes(entry.type) ? entry.type : caKindOf(hass, id) || (id.startsWith("climate.") ? "aircon" : "fan");
+    const name = (v) => caT(lang, `ill_${v}`);
+    const draw = (v) => caPicture(kind, v, { running: false, state: "off" }, `p${v}`);
+    return {
+      options: ["illustration"],
+      auto: CA_ART[kind]?.variants ? name(caVariant(hass, kind, id)) : "",
+      styles: `${CA_ART_STYLES}${CA_ART[kind]?.styles || ""}`,
+      list: (CA_ART[kind]?.variants || []).map((value) => ({ option: "illustration", value, label: name(value), art: draw(value) })),
+    };
+  }
+
   constructor() {
     super();
     caFoldTaps(this);
@@ -678,7 +696,7 @@ export class ClimateAirOverviewCard extends CaOverviewControls {
       ...(item.kind === "humidifier" && o.humidity_entity ? { entities: { humidity: o.humidity_entity } } : {}),
       ...(o.name ? { name: o.name } : {}),
       // Without a picture, its header stays the classic one too; nor twice the same one for a single device
-      ...(this._config.illustration === false || this._alone ? { illustration: false } : item.variant ? { illustration: item.variant } : {}),
+      ...(this._config.illustration === false || this._alone ? { illustration: false, ...(item.variant && { picture: item.variant }) } : item.variant ? { illustration: item.variant } : {}),
       ...(this._config.language ? { language: this._config.language } : {}),
     });
     el.hass = this._hass;

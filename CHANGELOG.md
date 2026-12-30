@@ -4,6 +4,8 @@
 
 ### Features
 - **Overview: each device is set from its tile**, as the lights are in Light Card. Its mode, named, opens the list of its modes; an air conditioner or a heat pump has its target between − and +; a bar sets the speed, the humidity to reach or the intensity of a diffuser. It is dragged, so that scrolling the page changes nothing. `show_controls: false` (also in the visual editor) leaves the tiles as they were.
+- **Overview in a room of House Card**: the model each device is drawn as can be chosen in the visual editor of House Card, among the pictures of this card.
+- `picture` (YAML): the drawing of the device on a full or mini card without the illustrated header (`illustration: false`).
 
 ## 2.38.1 - 2026-12-29
 
