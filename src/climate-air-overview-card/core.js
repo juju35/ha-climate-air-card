@@ -34,7 +34,7 @@ const caFold = (card, many, awake, label) => {
   return folds ? `<button class="ovfold" data-k="fold" aria-expanded="${!card._folded}" aria-label="${label}"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="out" d="${OV_FOLD_OUT}"/><path class="in" d="${OV_FOLD_IN}"/></svg><svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>` : "";
 };
 
-export class ClimateAirOverviewCard extends CaElement {
+export class ClimateAirOverviewCard extends CaOverviewControls {
   static getConfigElement() {
     return document.createElement("climate-air-overview-card-editor");
   }
@@ -78,6 +78,7 @@ export class ClimateAirOverviewCard extends CaElement {
       this.attachShadow({ mode: "open" });
       this.shadowRoot.addEventListener("click", (ev) => this._onClick(ev));
       this._watchPress(() => this._render());
+      this._watchBars();
       this.shadowRoot.addEventListener("keydown", (ev) => {
         this._pointer = false;
         caChipKey(this, ev);
@@ -104,6 +105,7 @@ export class ClimateAirOverviewCard extends CaElement {
   disconnectedCallback() {
     super.disconnectedCallback();
     this._outside.off();
+    this._leaveControls();
     // Left (another dashboard view, a conditional card hidden): back to the devices that are on, compact.
     this._open = null;
     this._zoomed = false;
@@ -134,7 +136,7 @@ export class ClimateAirOverviewCard extends CaElement {
     const order = [...(this._only || [])];
     return [...kinds]
       .filter(([id]) => !exclude.has(id) && (!this._only || this._only.has(id)))
-      .map(([id, kind]) => this._item(id, kind, over[id] || {}, c.icons || {}, c.illustrations || {}))
+      .map(([id, kind]) => this._withControls(this._item(id, kind, over[id] || {}, c.icons || {}, c.illustrations || {})))
       .sort((a, b) => (this._only ? order.indexOf(a.id) - order.indexOf(b.id) : a.name.localeCompare(b.name)));
   }
 
@@ -290,7 +292,8 @@ export class ClimateAirOverviewCard extends CaElement {
         const ent = (role) => roleSt(role);
         const t = { o: caNum(ent("air_outdoor_temp")), s: caNum(ent("air_supply_temp")), e: caNum(ent("air_extract_temp")) };
         const eff = item.on ? caVentEfficiency(caNum(ent("efficiency")), t) : null;
-        item.text = item.on ? [preset || `${Math.round(pct)} %`, eff != null ? `${this._t("efficiency")} ${caFmtNum(this._intlLang(), eff, 0)} %` : ""].filter(Boolean).join(" · ") : this._t("st_off");
+        item.recovers = eff != null ? `${this._t("efficiency")} ${caFmtNum(this._intlLang(), eff, 0)} %` : "";
+        item.text = item.on ? [preset || `${Math.round(pct)} %`, item.recovers].filter(Boolean).join(" · ") : this._t("st_off");
         item.color = item.on ? CA_FAN_COLOR : CA_IDLE;
         item.anim = item.on ? "spin" : "";
         item.spin = caSpin(pct);
@@ -385,7 +388,7 @@ export class ClimateAirOverviewCard extends CaElement {
 
     if (!this.shadowRoot.querySelector("ha-card")) {
       const art = CA_KINDS.map((k) => CA_ART[k]?.styles || "").join("");
-      this.shadowRoot.innerHTML = `<style>${CA_ART_STYLES}${art}${CA_BANNER_STYLES}${CA_OVERVIEW_STYLES}</style><ha-card><div class="head"></div><div class="panel" data-ca-own hidden></div><div class="body"></div></ha-card>`;
+      this.shadowRoot.innerHTML = `<style>${CA_ART_STYLES}${art}${CA_BANNER_STYLES}${CA_OVERVIEW_STYLES}${CA_CONTROLS_STYLES}</style><ha-card><div class="head"></div><div class="panel" data-ca-own hidden></div><div class="body"></div></ha-card><div class="modes" role="menu" popover></div>`;
     }
     const card = this.shadowRoot.querySelector("ha-card");
     const on = all.filter((x) => x.on);
@@ -556,17 +559,18 @@ export class ClimateAirOverviewCard extends CaElement {
       `<div class="${cls}" data-id="${caEsc(x.id)}" style="${style}" title="${caEsc(`${x.name} — ${x.text}`)}">` +
       `<span class="ic ${x.iconSet ? x.anim : "pic"}">${look}</span>` +
       `<button class="name" data-open="${caEsc(x.id)}" aria-expanded="${x.id === this._open}">${caEsc(label)}</button>` +
-      `<span class="state">${caEsc(x.text)}</span>${this._power(x, "pw")}` +
+      `<span class="state">${caEsc(x.brief || x.text)}</span>${this._power(x, "pw")}` +
       (x.alert
         ? `<span class="chips"><span class="chip ${x.alertLevel || "warn"}" data-more-info="${caEsc(x.alertEntity)}" role="button" tabindex="0"><ha-icon icon="${x.alertIcon || "mdi:air-filter"}"></ha-icon><span>${caEsc(x.alert)}</span></span></span>`
         : "") +
-      "</div>"
+      `${this._controlsHtml(x)}</div>`
     );
   }
 
   _onClick(ev) {
     this._pressClicked(ev);
     const path = ev.composedPath();
+    if (this._controlClicked(path)) return;
     if (path.some((n) => n.classList?.contains("panel"))) return;
     const zoom = path.find((n) => n.dataset?.action === "zoom");
     if (zoom) {
