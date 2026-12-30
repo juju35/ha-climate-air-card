@@ -917,6 +917,14 @@ const overview = (config = {}, hass = makeHass()) => {
   return { el, body: part(el, ".body").innerHTML, head: part(el, ".head").innerHTML };
 };
 
+test("`picture`: the drawing of the device, without the illustrated header too", () => {
+  const draw = (config) => mount(lib, "climate-air-aircon-mini-card", { entity: "climate.air_conditioner", ...config }, makeHass()).shadowRoot.innerHTML.replace(/<style>[\s\S]*?<\/style>/g, "").replace(/-b?\d+(?=[")])/g, "");
+  const plain = draw({ illustration: false });
+  assert.doesNotMatch(plain, /class="banner/);
+  assert.notEqual(draw({ illustration: false, picture: "portasplit" }), plain);
+  assert.equal(draw({ picture: "portasplit" }), draw({ illustration: "portasplit" }));
+});
+
 test("overview: the drawings of a device, for a page that lets them be chosen, by the kind it is", () => {
   const { el } = overview();
   const read = (entry) => el.constructor.pictures({ hass: makeHass(), entry, language: "en" });

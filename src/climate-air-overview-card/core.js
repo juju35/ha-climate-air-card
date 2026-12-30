@@ -679,7 +679,7 @@ export class ClimateAirOverviewCard extends CaElement {
       ...(item.kind === "humidifier" && o.humidity_entity ? { entities: { humidity: o.humidity_entity } } : {}),
       ...(o.name ? { name: o.name } : {}),
       // Without a picture, its header stays the classic one too; nor twice the same one for a single device
-      ...(this._config.illustration === false || this._alone ? { illustration: false } : item.variant ? { illustration: item.variant } : {}),
+      ...(this._config.illustration === false || this._alone ? { illustration: false, ...(item.variant && { picture: item.variant }) } : item.variant ? { illustration: item.variant } : {}),
       ...(this._config.language ? { language: this._config.language } : {}),
     });
     el.hass = this._hass;

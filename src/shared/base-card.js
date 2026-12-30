@@ -401,7 +401,7 @@ export class CaCard extends CaElement {
     m.icon = icon;
     m.chips = m.chips || [];
     if (!m.online) m.chips.push(this._chip("mdi:cloud-off-outline", this._t("offline"), "", "", r.id));
-    m.variant = caVariant(this._hass, kind, r.id, c.illustration);
+    m.variant = caVariant(this._hass, kind, r.id, c.picture || c.illustration);
     // `show_controls: false` makes the card read-only: no power button either (the mini card's, the full card's).
     m.powerBtn =
       m.online && c.show_controls !== false && this._showPower(m)
