@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.40.0 - 2026-12-31
 
 ### Features
 - Infrared fans can use shared Home Assistant helpers for running state, speed and oscillation, including a script example for cyclic remotes.
