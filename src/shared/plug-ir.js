@@ -12,7 +12,7 @@ import { caPowerW } from "./heat-pumps.js";
 export const CA_PLUG_DOMAINS = ["switch", "input_boolean", "light"];
 export const caIsPlug = (id) => CA_PLUG_DOMAINS.includes(String(id || "").split(".")[0]);
 // The options of a plug fan, handed by the overview to the card it unfolds.
-export const CA_PLUG_KEYS = ["power_entity", "power_threshold", "power_max_age", "power_speeds", "ir", "oscillate_entity", "mode_entity", "power_off"];
+export const CA_PLUG_KEYS = ["power_entity", "power_threshold", "power_max_age", "power_speeds", "running_entity", "speed_entity", "ir", "oscillate_entity", "mode_entity", "power_off"];
 // The running threshold (W) of a plug fan with no `power_speeds` nor `power_threshold`: above a plug's own draw.
 export const CA_PLUG_THRESHOLD = 3;
 
@@ -137,6 +137,19 @@ export function caPlugReading(pst, plugSt, maxAge, now = Date.now()) {
 // The `ir:` block of a plug fan's options, or {}.
 export const caIrBlock = (c) => (c?.ir && typeof c.ir === "object" && !Array.isArray(c.ir) ? c.ir : {});
 
+// An optional shared memory for one-way IR remotes. A queued Home Assistant script
+// owns the command and its state change, including commands from outside the card.
+// Only numbered input_select options are speeds. A missing helper is never a watt reading.
+export function caIrLevels(states, entity) {
+  const options = states[entity]?.attributes?.options;
+  return Array.isArray(options) && options.length >= 2 && options.every((v, i) => v === String(i + 1)) ? options : [];
+}
+
+export function caIrRunning(plugOn, value) {
+  const state = !plugOn ? "off" : value === "on" ? "on" : value === "off" ? "standby" : "unknown";
+  return { state, running: state === "on", level: 0 };
+}
+
 // What a plug fan does, shared by its card and its overview tile: `states` (hass.states), `id` its plug, `c` its
 // options, `powerId` the power sensor found on the plug's device (`power_entity` wins). The power is read in watts
 // whatever the sensor's unit (kW scaled up). A stale reading (before the plug's last switch, or older than
@@ -148,16 +161,17 @@ export const caIrBlock = (c) => (c?.ir && typeof c.ir === "object" && !Array.isA
 // speed read from the power is held under it (`mismatch` tells `power_speeds` of another length).
 export function caPlugFan(states, id, c, powerId, now = Date.now()) {
   const ir = caIrBlock(c);
-  const plugOn = states[id]?.state === "on";
+  // For an IR-only fan the running helper itself may stand in for the plug.
+  const plugOn = c.running_entity === id || states[id]?.state === "on";
   const pw = c.power_entity || powerId;
   const pst = pw ? states[pw] : undefined;
   const raw = caUnavailable(pst) ? null : caPowerW(pst);
-  const speeds = caPowerSpeeds(c.power_speeds);
+  const speeds = c.running_entity || c.speed_entity ? null : caPowerSpeeds(c.power_speeds);
   const threshold = caPlugThreshold(c.power_threshold, speeds);
   const fresh = plugOn && raw != null ? caPlugReading(pst, states[id], caDurationS(c.power_max_age), now) : { stale: false, expires: null };
   const stale = fresh.stale && raw >= threshold;
   const watts = stale ? null : raw;
-  const ps = caPlugState(plugOn, watts, threshold, speeds, !!pw);
+  const ps = c.running_entity ? caIrRunning(plugOn, states[c.running_entity]?.state) : caPlugState(plugOn, watts, threshold, speeds, !!pw);
   const mem = caIrState(id);
   if (!plugOn) {
     if (!c.oscillate_entity) mem.osc = false;
@@ -166,9 +180,12 @@ export function caPlugFan(states, id, c, powerId, now = Date.now()) {
   }
   const irSpeeds = Array.isArray(ir.speeds) ? ir.speeds : [];
   const keys = irSpeeds.length >= 2;
-  const count = keys ? irSpeeds.length : speeds?.length || irSpeeds.length;
+  const levels = c.speed_entity ? caIrLevels(states, c.speed_entity) : [];
+  const count = keys ? irSpeeds.length : c.speed_entity ? levels.length : speeds?.length || irSpeeds.length;
   const estimated = ps.level ? Math.min(ps.level, count) : 0;
-  const level = estimated || (ps.running && irSpeeds.length && mem.speed ? Math.min(mem.speed, irSpeeds.length) : 0);
+  const remembered = c.speed_entity ? levels.indexOf(states[c.speed_entity]?.state) + 1 : 0;
+  const last = c.speed_entity ? (remembered <= count ? remembered : 0) : Math.min(mem.speed || 0, irSpeeds.length);
+  const level = estimated || (ps.running ? last : 0);
   const oscOn = !!ir.oscillate && (c.oscillate_entity ? states[c.oscillate_entity]?.state === "on" : !!mem.osc);
   const modes = caIrModes(ir);
   const modeSt = c.mode_entity ? states[c.mode_entity] : undefined;
@@ -202,9 +219,11 @@ export function caPlugFan(states, id, c, powerId, now = Date.now()) {
 export function caPlugPowerCalls(id, c, plugOn, running) {
   const ir = caIrBlock(c);
   if (!ir.power) return null;
+  // A shared script is the only writer when the running helper is also the card's entity.
+  const key = caIrCall(ir.power);
+  if (c.running_entity === id) return key ? [key] : [];
   const tracker = id.startsWith("input_boolean.");
   if (!tracker && (!plugOn || (running && c.power_off === "plug"))) return null;
-  const key = caIrCall(ir.power);
   return [...(key ? [key] : []), ...(tracker ? [["input_boolean", "toggle", { entity_id: id }]] : [])];
 }
 

@@ -1,0 +1,15 @@
+type: custom:climate-air-fan-card
+entity: input_boolean.ir_fan_running
+running_entity: input_boolean.ir_fan_running
+speed_entity: input_select.ir_fan_speed
+oscillate_entity: input_boolean.ir_fan_swing
+ir:
+  power:
+    action: script.ir_fan_command
+    data: { key: power }
+  speed_up:
+    action: script.ir_fan_command
+    data: { key: step }
+  oscillate:
+    action: script.ir_fan_command
+    data: { key: swing }

@@ -1,0 +1,72 @@
+# Example Home Assistant package for a fan with one start / next-speed key,
+# a separate stop key and an oscillation toggle. The fan retains its speed
+# and oscillation across standby. Adapt the three learned command names and
+# the remote to the device. Call the same script from dashboard and wall keys.
+input_boolean:
+  ir_fan_running:
+    name: IR fan running
+  ir_fan_swing:
+    name: IR fan oscillating
+
+input_select:
+  ir_fan_speed:
+    name: IR fan speed
+    options: ["1", "2", "3"]
+
+script:
+  ir_fan_command:
+    alias: IR fan command
+    mode: queued
+    max: 10
+    fields:
+      key:
+        name: Key
+        required: true
+        selector:
+          select:
+            options: ["power", "step", "stop", "swing"]
+    sequence:
+      # Determine the action when this turn in the queue begins.
+      - condition: template
+        value_template: >-
+          {{ key in ['power', 'step', 'stop', 'swing']
+             and states('input_boolean.ir_fan_running') in ['on', 'off']
+             and states('input_boolean.ir_fan_swing') in ['on', 'off']
+             and states('input_select.ir_fan_speed') in state_attr('input_select.ir_fan_speed', 'options') | default([], true) }}
+      - variables:
+          running: "{{ is_state('input_boolean.ir_fan_running', 'on') }}"
+          command: >-
+            {{ 'stop' if key == 'stop' or (key == 'power' and running)
+               else 'oscillate' if key == 'swing' else 'start_next' }}
+      - condition: template
+        value_template: "{{ running or command == 'start_next' }}"
+      # A failed service call stops the sequence before the helpers change.
+      # Successful service calls cannot prove that the fan received the IR.
+      - action: remote.send_command
+        target:
+          entity_id: remote.living_room
+        data:
+          device: fan
+          command: "{{ command }}"
+      - choose:
+          - conditions: "{{ command == 'stop' }}"
+            sequence:
+              - action: input_boolean.turn_off
+                target:
+                  entity_id: input_boolean.ir_fan_running
+          - conditions: "{{ command == 'oscillate' }}"
+            sequence:
+              - action: input_boolean.toggle
+                target:
+                  entity_id: input_boolean.ir_fan_swing
+          - conditions: "{{ running }}"
+            sequence:
+              - action: input_select.select_next
+                target:
+                  entity_id: input_select.ir_fan_speed
+                data:
+                  cycle: true
+        default:
+          - action: input_boolean.turn_on
+            target:
+              entity_id: input_boolean.ir_fan_running

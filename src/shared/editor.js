@@ -114,6 +114,9 @@ export class CaCardEditor extends HTMLElement {
       // A fan on a smart plug: its power sensor, its running threshold and the age past which a reading is stale.
       ...(kind === "fan" && caIsPlug(this._config?.entity)
         ? [
+            { name: "running_entity", selector: { entity: { domain: "input_boolean" } } },
+            { name: "speed_entity", selector: { entity: { domain: "input_select" } } },
+            { name: "oscillate_entity", selector: { entity: { domain: "input_boolean" } } },
             { name: "power_entity", selector: { entity: { domain: "sensor", device_class: "power" } } },
             { name: "power_threshold", selector: { number: { min: 0, step: 0.5, mode: "box", unit_of_measurement: "W" } } },
             { name: "power_max_age", selector: { number: { min: 0, step: 1, mode: "box", unit_of_measurement: "s" } } },

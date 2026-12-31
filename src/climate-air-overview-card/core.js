@@ -285,17 +285,18 @@ export class ClimateAirOverviewCard extends CaOverviewControls {
       // A fan on a smart plug (`devices`, or `include`): off, standby or running from the plug's power, its speed
       // estimated from `power_speeds`, its oscillation as its card assumes it (caPlugFan, shared with the card).
       const d = caPlugFan(h.states, id, o, this._role(id, "power"));
-      for (const x of [d.pw, o.oscillate_entity, o.mode_entity]) if (x && h.states[x]) used.push(h.states[x]);
+      for (const x of [d.pw, o.running_entity, o.speed_entity, o.oscillate_entity, o.mode_entity]) if (x && h.states[x]) used.push(h.states[x]);
       const { ps, level, count } = d;
       const running = ps.running;
       // The power in watts, whatever the sensor's unit.
       const w = d.plugOn && d.watts != null ? `${caFmtNum(this._intlLang(), d.watts)} W` : "";
-      const pct = d.estimated ? (level / count) * 100 : 50;
+      const showLevel = level && (d.estimated || o.speed_entity);
+      const pct = showLevel ? (level / count) * 100 : 50;
       // Unknown (no fresh reading) or plug on (no power sensor): listed with the devices on, grey and still.
       item.on = ps.running || ps.state === "unknown" || ps.state === "plug_on";
       // A reading that turns stale by its age (power_max_age) redraws the tiles then.
       if (d.expires) this._expires = Math.min(this._expires ?? Infinity, d.expires);
-      item.text = [this._t(`st_${ps.state}`), d.estimated ? `≈ ${level}/${count}` : "", w].filter(Boolean).join(" · ");
+      item.text = [this._t(`st_${ps.state}`), showLevel ? `≈ ${level}/${count}` : "", w].filter(Boolean).join(" · ");
       item.color = ps.running ? CA_FAN_COLOR : CA_IDLE;
       item.anim = running ? "spin" : "";
       item.spin = caSpin(pct);
