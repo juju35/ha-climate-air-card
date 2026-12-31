@@ -217,6 +217,8 @@ export default {
     ill_switchbot_humidifier: "SwitchBot-luchtbevochtiger",
     ill_switchbot_evaporative: "SwitchBot-verdampingsluchtbevochtiger",
     ed_show_controls: "Bediening",
+    ed_read_only: "Alleen-lezen",
+    ed_read_only_helper: "Geen bediening en geen aan/uit-knop, ook niet op een uitgeklapte kaart",
     ed_show_title: "Titel",
     ed_show_subtitle: "Ondertitel",
     ed_show_sensors: "Metingen",

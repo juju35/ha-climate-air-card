@@ -217,6 +217,8 @@ export default {
     ill_switchbot_humidifier: "SwitchBot овлаживач",
     ill_switchbot_evaporative: "SwitchBot испаривачки овлаживач",
     ed_show_controls: "Контроле",
+    ed_read_only: "Само за читање",
+    ed_read_only_helper: "Без контрола и дугмета за укључивање, ни на отвореној картици",
     ed_show_title: "Наслов",
     ed_show_subtitle: "Поднаслов",
     ed_show_sensors: "Мерења",

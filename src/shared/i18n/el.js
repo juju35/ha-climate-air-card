@@ -217,6 +217,8 @@ export default {
     ill_switchbot_humidifier: "Υγραντήρας SwitchBot",
     ill_switchbot_evaporative: "Υγραντήρας εξάτμισης SwitchBot",
     ed_show_controls: "Χειριστήρια",
+    ed_read_only: "Μόνο ανάγνωση",
+    ed_read_only_helper: "Χωρίς χειριστήρια και κουμπί λειτουργίας, ούτε σε ανοιγμένη κάρτα",
     ed_show_title: "Τίτλος",
     ed_show_subtitle: "Υπότιτλος",
     ed_show_sensors: "Μετρήσεις",

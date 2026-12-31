@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Features
+- **`read_only: true`** on every card, mini card and the overview: no control, no power button and nothing sent to Home Assistant, on an unfolded card either. In the overview, it can be set for some devices only, in `devices`. Also in the visual editors (#184).
+
+### Fixes
+- **Overview, visual editor**: an edit no longer drops the options of `devices` that the form does not show (`temperature_entity`, `humidity_entity`, those of a fan on a smart plug).
+
 ## 2.40.0 - 2026-12-31
 
 ### Features

@@ -217,6 +217,8 @@ export default {
     ill_switchbot_humidifier: "Humidificateur SwitchBot",
     ill_switchbot_evaporative: "Humidificateur évaporatif SwitchBot",
     ed_show_controls: "Commandes",
+    ed_read_only: "Lecture seule",
+    ed_read_only_helper: "Ni commande ni bouton marche / arrêt, y compris sur une carte dépliée",
     ed_show_title: "Titre",
     ed_show_subtitle: "Sous-titre",
     ed_show_sensors: "Mesures",

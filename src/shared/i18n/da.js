@@ -217,6 +217,8 @@ export default {
     ill_switchbot_humidifier: "SwitchBot-luftfugter",
     ill_switchbot_evaporative: "SwitchBot-fordampningsluftfugter",
     ed_show_controls: "Betjening",
+    ed_read_only: "Skrivebeskyttet",
+    ed_read_only_helper: "Ingen betjening og ingen tænd/sluk-knap, heller ikke på et udfoldet kort",
     ed_show_title: "Titel",
     ed_show_subtitle: "Undertitel",
     ed_show_sensors: "Målinger",

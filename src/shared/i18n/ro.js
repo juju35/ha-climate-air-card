@@ -217,6 +217,8 @@ export default {
     ill_switchbot_humidifier: "Umidificator SwitchBot",
     ill_switchbot_evaporative: "Umidificator prin evaporare SwitchBot",
     ed_show_controls: "Comenzi",
+    ed_read_only: "Doar citire",
+    ed_read_only_helper: "Fără comenzi și fără buton de pornire, nici pe un card deschis",
     ed_show_title: "Titlu",
     ed_show_subtitle: "Subtitlu",
     ed_show_sensors: "Măsurători",

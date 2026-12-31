@@ -217,6 +217,8 @@ export default {
     ill_switchbot_humidifier: "Vlažilnik SwitchBot",
     ill_switchbot_evaporative: "Izparilni vlažilnik SwitchBot",
     ed_show_controls: "Upravljanje",
+    ed_read_only: "Samo za branje",
+    ed_read_only_helper: "Brez upravljanja in gumba za vklop, tudi na razprti kartici",
     ed_show_title: "Naslov",
     ed_show_subtitle: "Podnaslov",
     ed_show_sensors: "Meritve",

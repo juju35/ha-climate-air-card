@@ -217,6 +217,8 @@ export default {
     ill_switchbot_humidifier: "Zvlhčovač SwitchBot",
     ill_switchbot_evaporative: "Odparovací zvlhčovač SwitchBot",
     ed_show_controls: "Ovládanie",
+    ed_read_only: "Iba na čítanie",
+    ed_read_only_helper: "Bez ovládania a tlačidla napájania, ani na rozbalenej karte",
     ed_show_title: "Názov",
     ed_show_subtitle: "Podnázov",
     ed_show_sensors: "Merania",

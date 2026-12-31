@@ -217,6 +217,8 @@ export default {
     ill_switchbot_humidifier: "Зволожувач SwitchBot",
     ill_switchbot_evaporative: "Випарний зволожувач SwitchBot",
     ed_show_controls: "Керування",
+    ed_read_only: "Лише читання",
+    ed_read_only_helper: "Без керування та кнопки живлення, зокрема на розгорнутій картці",
     ed_show_title: "Заголовок",
     ed_show_subtitle: "Підзаголовок",
     ed_show_sensors: "Вимірювання",

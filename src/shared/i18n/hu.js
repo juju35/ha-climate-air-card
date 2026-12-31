@@ -217,6 +217,8 @@ export default {
     ill_switchbot_humidifier: "SwitchBot párásító",
     ill_switchbot_evaporative: "SwitchBot elpárologtató párásító",
     ed_show_controls: "Vezérlők",
+    ed_read_only: "Csak olvasható",
+    ed_read_only_helper: "Nincs vezérlő és bekapcsológomb, a kinyitott kártyán sem",
     ed_show_title: "Cím",
     ed_show_subtitle: "Alcím",
     ed_show_sensors: "Mérések",

@@ -217,6 +217,8 @@ export default {
     ill_switchbot_humidifier: "SwitchBot-luftfuktare",
     ill_switchbot_evaporative: "SwitchBot-avdunstningsluftfuktare",
     ed_show_controls: "Reglage",
+    ed_read_only: "Skrivskyddat",
+    ed_read_only_helper: "Inga reglage och ingen strömknapp, inte heller på ett utfällt kort",
     ed_show_title: "Rubrik",
     ed_show_subtitle: "Underrubrik",
     ed_show_sensors: "Mätvärden",

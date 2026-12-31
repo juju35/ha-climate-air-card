@@ -26,7 +26,7 @@ export class CaOverviewControls extends CaElement {
   _withControls(x) {
     const h = this._hass;
     const st = h.states[x.id];
-    if (this._config.show_controls === false || x.na || (x.kind === "fan" && caIsPlug(x.id))) return x;
+    if (this._config.show_controls === false || this._readOnly(x.id) || x.na || (x.kind === "fan" && caIsPlug(x.id))) return x;
     const role = (name) => {
       const id = this._role(x.id, name);
       const s = id && h.states[id];
@@ -208,6 +208,7 @@ export class CaOverviewControls extends CaElement {
 
   // One after the other: a mode, then the speed in it. Refused: what the entity says is shown again.
   async _order(id, what, calls) {
+    if (this._readOnly(id)) return;
     try {
       for (const call of calls) await this._hass.callService(...call);
     } catch {

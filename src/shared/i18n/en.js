@@ -217,6 +217,8 @@ export default {
     ill_switchbot_humidifier: "SwitchBot Humidifier",
     ill_switchbot_evaporative: "SwitchBot Evaporative Humidifier",
     ed_show_controls: "Controls",
+    ed_read_only: "Read-only",
+    ed_read_only_helper: "No control and no power button, on an unfolded card either",
     ed_show_title: "Title",
     ed_show_subtitle: "Subtitle",
     ed_show_sensors: "Measurements",

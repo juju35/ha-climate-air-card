@@ -359,6 +359,7 @@ The purifier, fan and air conditioner cards, and their mini cards, share these o
 | `room_type` | ❌ | — | The room behind the devices of the illustrated header. Not set: the usual one. A heat pump stays outdoors, whatever the room. `none`: a plain wall; or a room, with its walls, its floor and its furniture: `living`, `kitchen`, `dining`, `bedroom`, `kids`, `nursery`, `teen`, `guest`, `bathroom`, `toilets`, `hallway`, `entry`, `office`, `laundry`, `garage`, `workshop`, `cellar`, `attic`, `cinema`, `gym`, `games`, `loggia`, `veranda`, `terrace`, `garden`, `pool` |
 | `brand` | ❌ | Auto | YAML only: the logo on the header icon, guessed from the device's manufacturer, else its integration; a logo name (`xiaomi_home`, `xiaomi_miio`, `dyson_local`, `daikin_onecta`, `midea_ac_lan`, `homekit`, `vocolinc`, `rituals`, `matter`, `melcloud`, `vicare`, `myuplink`, `panasonic`, `cozytouch`, `hitachi_yutaki`, `esphome`, `bond`, `baf`, `modern_forms`) picks one, `none` removes it |
 | `show_controls` | ❌ | `true` | Show the controls (presets, speed, modes, options) and the power button; `false` makes the card read-only (no power button on the full card nor the mini card, whose chips and measurements still open their more-info) |
+| `read_only` | ❌ | `false` | Read-only card: no control, no power button, and nothing sent to Home Assistant whatever is pressed, the unfolded detail of a mini card included. Home Assistant's own details dialog, opened from a measurement, keeps its controls |
 | `show_sensors` | ❌ | `true` | Show the measurement chips (temperature, humidity, PM10, VOC, NO₂, gas, outdoor temperature, power) |
 | `timers_by_state` | ❌ | `true` | Humidifier / dehumidifier: show only the timer that applies — the off timer while running, the on timer while off (`false`: both) |
 | `speed_control` | ❌ | `slider` | Purifier and fan cards only: the speed as a `slider`, or `buttons` — one per speed for a fan with 2 to 10 speeds (from its `percentage_step`), else 25 / 50 / 75 / 100 %, the speed it runs at lit (as Home Assistant 2026.12's fan speed feature) |
@@ -421,13 +422,14 @@ devices:
 | `fold` | ❌ | — | Folds the card on its header, with the button of the mini cards: `true` folded, `false` unfolded, `auto` unfolded when a device is on, or something is wrong. A single device then has the header of a list. Not set, nothing folds. **YAML only** |
 | `zoom` | ❌ | `true` | Only the devices on or needing attention show, and a detail button shows them all; `false`: every device, always |
 | `show_all` | ❌ | `false` | Every device shows at first, and the detail button keeps only the ones on or needing attention (a click elsewhere brings every device back). In the visual editor: **Show every device** |
-| `show_controls` | ❌ | `true` | The mode, the target and the bar on each tile; `false`: its state and its on / off button only |
+| `show_controls` | ❌ | `true` | The mode, the target and the bar on each tile; `false`: its state and its on / off button only (`read_only` removes that one too) |
+| `read_only` | ❌ | `false` | Read-only overview: no control and no on / off button on the tiles nor on the unfolded card of a device. For some devices only, set it on them in `devices` (`read_only: false` there keeps a device under control in a read-only overview) |
 | `show_alerts` | ❌ | `true` | Filter alerts on the purifier and air conditioner tiles (a device needing attention shows even when off, with `zoom`); `false`: none |
 | `filter_warning` | ❌ | `20` | Filter life (%) at or below which a tile shows *Replace the filter soon* (orange); at 10 % or below, *Replace the filter* (red) |
 | `entities` | ❌ | Every device | YAML only: these devices alone, in this order, for the card of one room: entity IDs, or objects with `entity` and the options of `devices` (`name`, `type`, `illustration`…) |
 | `exclude` | ❌ | — | Devices left out |
 | `include` | ❌ | — | `climate` or `fan` entities the card would not pick on its own (a hidden entity), or the `switch` / `input_boolean` / `light` of a fan on a smart plug (a fan); a heat-only thermostat stays out unless `devices` gives it a `type` |
-| `devices` | ❌ | — | Per-device overrides: `{entity, name, icon, illustration, type, temperature_entity, humidity_entity}`, with `type` one of `heatpump`, `aircon`, `purifier`, `humidifier`, `fan` (they win over `icons` and `illustrations`); `temperature_entity` shows a room sensor instead of an air conditioner's or heat pump's own temperature; `humidity_entity` gives a humidifier, dehumidifier or diffuser the room's humidity from a sensor (a plain unit on a smart plug has none), on its tile and its unfolded card. A fan on a smart plug (`type: fan`) also takes the options of its card — `power_entity`, `power_threshold`, `power_max_age`, `power_speeds`, `ir`, `oscillate_entity`, `mode_entity`, `power_off` (`ir`, the default, or `plug`) — for its tile (*Standby · 0.8 W*, *On · ≈ 2/3 · 26 W*, *Unknown*, *Plug on*) and its unfolded card |
+| `devices` | ❌ | — | Per-device overrides: `{entity, name, icon, illustration, type, temperature_entity, humidity_entity, read_only}`, with `type` one of `heatpump`, `aircon`, `purifier`, `humidifier`, `fan` (they win over `icons` and `illustrations`); `temperature_entity` shows a room sensor instead of an air conditioner's or heat pump's own temperature; `humidity_entity` gives a humidifier, dehumidifier or diffuser the room's humidity from a sensor (a plain unit on a smart plug has none), on its tile and its unfolded card. A fan on a smart plug (`type: fan`) also takes the options of its card — `power_entity`, `power_threshold`, `power_max_age`, `power_speeds`, `ir`, `oscillate_entity`, `mode_entity`, `power_off` (`ir`, the default, or `plug`) — for its tile (*Standby · 0.8 W*, *On · ≈ 2/3 · 26 W*, *Unknown*, *Plug on*) and its unfolded card |
 
 ### Air purifier
 
@@ -460,7 +462,19 @@ A monitoring dashboard can show the fan read-only, with no power button:
 ```yaml
 type: custom:climate-air-fan-mini-card
 entity: switch.greenhouse_fan_plug
-show_controls: false
+read_only: true
+```
+
+In an overview, the fans that automations drive can be read-only beside the ones you switch yourself:
+
+```yaml
+type: custom:climate-air-overview-card
+include:
+  - switch.greenhouse_fan_plug
+devices:
+  - entity: switch.greenhouse_fan_plug
+    type: fan
+    read_only: true
 ```
 
 Its remote's keys, sent by an IR blaster, go in an `ir:` block. With a **Broadlink** (commands learnt with `remote.learn_command`):

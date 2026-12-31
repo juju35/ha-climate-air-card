@@ -217,6 +217,8 @@ export default {
     ill_switchbot_humidifier: "Nawilżacz SwitchBot",
     ill_switchbot_evaporative: "Nawilżacz ewaporacyjny SwitchBot",
     ed_show_controls: "Sterowanie",
+    ed_read_only: "Tylko do odczytu",
+    ed_read_only_helper: "Bez sterowania i przycisku zasilania, także na rozwiniętej karcie",
     ed_show_title: "Tytuł",
     ed_show_subtitle: "Podtytuł",
     ed_show_sensors: "Pomiary",

@@ -182,6 +182,8 @@ export class CaCard extends CaElement {
   setConfig(config) {
     if (!config) throw new Error("Invalid configuration");
     this._config = { ...this.constructor.defaults, ...config };
+    // `read_only`: no control, and no call to Home Assistant whatever is pressed (see _call).
+    if (config.read_only) this._config.show_controls = false;
     // show_title / show_subtitle: the header's title / subtitle, hidden by the stylesheet
     this.toggleAttribute?.("hide-title", config.show_title === false);
     this.toggleAttribute?.("hide-subtitle", config.show_subtitle === false);
@@ -779,6 +781,7 @@ export class CaCard extends CaElement {
   // also surface as an unhandled rejection.
   // Resolves to whether Home Assistant accepted the call; a refused call is not an unhandled rejection.
   _call(domain, service, data) {
+    if (this._config.read_only) return Promise.resolve(false);
     return Promise.resolve(this._hass.callService(domain, service, data)).then(
       () => true,
       () => false,

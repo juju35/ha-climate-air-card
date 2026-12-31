@@ -217,6 +217,8 @@ export default {
     ill_switchbot_humidifier: "SwitchBot Luftbefeuchter",
     ill_switchbot_evaporative: "SwitchBot Verdunstungs-Luftbefeuchter",
     ed_show_controls: "Steuerung",
+    ed_read_only: "Nur Anzeige",
+    ed_read_only_helper: "Keine Bedienung und kein Ein/Aus-Knopf, auch nicht auf einer aufgeklappten Karte",
     ed_show_title: "Titel",
     ed_show_subtitle: "Untertitel",
     ed_show_sensors: "Messwerte",

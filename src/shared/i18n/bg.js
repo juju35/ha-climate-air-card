@@ -217,6 +217,8 @@ export default {
     ill_switchbot_humidifier: "Овлажнител SwitchBot",
     ill_switchbot_evaporative: "Изпарителен овлажнител SwitchBot",
     ed_show_controls: "Управление",
+    ed_read_only: "Само за четене",
+    ed_read_only_helper: "Без управление и бутон за включване, дори на разгъната карта",
     ed_show_title: "Заглавие",
     ed_show_subtitle: "Подзаглавие",
     ed_show_sensors: "Измервания",

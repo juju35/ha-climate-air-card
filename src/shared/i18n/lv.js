@@ -217,6 +217,8 @@ export default {
     ill_switchbot_humidifier: "SwitchBot mitrinātājs",
     ill_switchbot_evaporative: "SwitchBot iztvaikošanas mitrinātājs",
     ed_show_controls: "Vadīklas",
+    ed_read_only: "Tikai lasāms",
+    ed_read_only_helper: "Bez vadīklām un ieslēgšanas pogas, arī atvērtā kartītē",
     ed_show_title: "Virsraksts",
     ed_show_subtitle: "Apakšvirsraksts",
     ed_show_sensors: "Mērījumi",

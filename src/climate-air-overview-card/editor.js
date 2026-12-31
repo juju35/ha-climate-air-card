@@ -8,11 +8,11 @@ export const CA_DEVICE_FIELDS = ["name", "type", "illustration", "icon"];
 
 export class ClimateAirOverviewCardEditor extends CaCardEditor {
   _defaults() {
-    return { show_title: true, illustration: "auto", illustration_theme: "auto", room_type: "default", zoom: true, show_all: false, show_controls: true, show_alerts: true, filter_warning: CA_FILTER_WARNING, group_by: "type" };
+    return { show_title: true, illustration: "auto", illustration_theme: "auto", room_type: "default", zoom: true, show_all: false, show_controls: true, read_only: false, show_alerts: true, filter_warning: CA_FILTER_WARNING, group_by: "type" };
   }
 
   _helpers() {
-    return ["title", "columns", "show_all", "exclude", "include", "kinds", "devs", "language"];
+    return ["title", "columns", "show_all", "exclude", "include", "kinds", "devs", "read_only", "language"];
   }
 
   // Every device the card can show: found or added by hand, excluded ones left out.
@@ -78,6 +78,7 @@ export class ClimateAirOverviewCardEditor extends CaCardEditor {
           { name: "zoom", selector: { boolean: {} } },
           { name: "show_all", selector: { boolean: {} } },
           { name: "show_controls", selector: { boolean: {} } },
+          { name: "read_only", selector: { boolean: {} } },
         ],
       },
       {
@@ -118,6 +119,7 @@ export class ClimateAirOverviewCardEditor extends CaCardEditor {
             { name: "type", selector: { select: { mode: "dropdown", options: types } } },
             ...this._illustrationField(lang, this._kindOf(id, over[id]?.type)),
             { name: "icon", selector: { icon: {} } },
+            { name: "read_only", selector: { boolean: {} } },
           ],
         })),
       },
@@ -132,7 +134,7 @@ export class ClimateAirOverviewCardEditor extends CaCardEditor {
     const devs = Object.fromEntries(
       this._deviceIds().map((id) => {
         const d = over[id] || {};
-        return [id, { name: d.name, type: d.type || "auto", illustration: d.illustration || illustrations[id] || "auto", icon: d.icon || icons[id] }];
+        return [id, { name: d.name, type: d.type || "auto", illustration: d.illustration || illustrations[id] || "auto", icon: d.icon || icons[id], ...((d.read_only ?? rest.read_only) && { read_only: true }) }];
       }),
     );
     return { ...this._defaults(), ...rest, ...(rest.illustration === false ? { illustration: "none" } : {}), kinds, devs };
@@ -149,7 +151,12 @@ export class ClimateAirOverviewCardEditor extends CaCardEditor {
     }
     const devices = [];
     for (const [entity, d] of Object.entries(devs)) {
-      const entry = { entity };
+      // What the form does not show (a room sensor, the options of a fan on a smart plug…) is kept.
+      const { name, type, illustration, icon, read_only, ...kept } = (this._config.devices || []).find((o) => o?.entity === entity) || {};
+      const entry = { ...kept, entity };
+      // Only what differs from the whole card, as it was when this form was shown.
+      const own = !!d?.read_only;
+      if (own !== !!this._config.read_only) entry.read_only = own;
       for (const key of CA_DEVICE_FIELDS) if (set(d?.[key])) entry[key] = d[key];
       if (Object.keys(entry).length > 1) devices.push(entry);
     }
