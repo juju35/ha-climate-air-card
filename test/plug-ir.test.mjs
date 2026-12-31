@@ -731,3 +731,16 @@ test("shared IR: full and mini editors expose the same three helpers only for pl
     assert.ok(!ed._form.schema.some((f) => f.name === "running_entity"));
   }
 });
+
+test("a speed helper without running_entity is set by the card with each speed key", () => {
+  const h = sharedHass("on", "2", "off", 47);
+  const { running_entity: _shared, ...alone } = shared;
+  const el = mount(lib, "climate-air-fan-card", { ...alone, ir: { ...IR, speed_up: "script.fan_step" } }, h);
+  const kept = () => plain(h.calls.filter(([domain]) => domain === "input_select").map((c) => c[2].option));
+  click(el, "irspeed", "3");
+  assert.deepEqual(kept(), ["3"]);
+  click(el, "irstep", "up");
+  assert.deepEqual(kept(), ["3", "3"], "from the speed shown");
+  const mini = mount(lib, "climate-air-fan-mini-card", alone, h);
+  assert.match(html(mini), /≈ 2\/3/);
+});

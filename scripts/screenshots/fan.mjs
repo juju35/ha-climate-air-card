@@ -141,3 +141,21 @@ await shoot({
   shots: pair("mini"),
   setup: (_s, lang) => ({ hass: plug(lang), config: { ...plugFan, ir: IR_FAN } }),
 });
+
+// The same fan with one step key, its running state, speed and oscillation kept by Home Assistant helpers a script
+// updates. Captures: fan-ir-shared-card, fan-ir-shared-mini (and their -dark twins).
+const helpers = { running_entity: "input_boolean.ir_fan_running", speed_entity: "input_select.ir_fan_speed", oscillate_entity: "input_boolean.ir_fan_swing" };
+const irKey = (key) => ({ action: "script.ir_fan_command", data: { key } });
+const sharedFan = { entity: plugFan.entity, ...helpers, ir: { power: irKey("power"), speed_up: irKey("step"), oscillate: irKey("swing") } };
+const withHelpers = (lang) => {
+  const h = plug(lang);
+  const keep = (entity_id, state, attributes = {}) => {
+    h.states[entity_id] = { entity_id, state, attributes };
+  };
+  keep(helpers.running_entity, "on");
+  keep(helpers.speed_entity, "2", { options: ["1", "2", "3"] });
+  keep(helpers.oscillate_entity, "on");
+  return h;
+};
+for (const [file, tag] of [["card", "climate-air-fan-card"], ["mini", "climate-air-fan-mini-card"]])
+  await shoot({ prefix: "fan-ir-shared", tag, shots: pair(file), setup: (_s, lang) => ({ hass: withHelpers(lang), config: sharedFan }) });

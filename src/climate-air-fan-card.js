@@ -431,7 +431,7 @@ class ClimateAirFanCard extends CaCard {
       .join("");
     const sends = irSpeeds.length >= 2 || steps;
     const note = correct
-      ? `<div class="est"><ha-icon icon="mdi:information-outline"></ha-icon><span>${caEsc(this._t("ir_correct"))}</span></div>`
+      ? `<div class="est whole"><ha-icon icon="mdi:information-outline"></ha-icon><span>${caEsc(this._t("ir_correct"))}</span></div>`
       : speeds
         ? `<div class="est"><ha-icon icon="${sends ? "mdi:sync" : "mdi:information-outline"}"></ha-icon><span>${caEsc(`${this._t("speed_from_power")} · ${speeds.map((w) => caFmtNum(this._intlLang(), w)).join(" / ")} W`)}</span></div>`
         : "";
@@ -458,6 +458,13 @@ class ClimateAirFanCard extends CaCard {
     this._irTx = (this._irTx || 0) + 1;
   }
 
+  // Writes the speed just sent to its helper, as the oscillation is; with `running_entity`, the script does it.
+  _keepSpeed(speed) {
+    const { speed_entity: id, running_entity: shared } = this._config;
+    if (!id?.startsWith("input_select.") || shared || !caIrLevels(this._hass.states, id).includes(String(speed))) return;
+    this._call("input_select", "select_option", { entity_id: id, option: String(speed) });
+  }
+
   // The keys of a plug fan; true when `action` was one.
   _irAction(action, value) {
     const c = this._config;
@@ -475,11 +482,15 @@ class ClimateAirFanCard extends CaCard {
     if (action === "irspeed") {
       this._irSend(irSpeeds[Number(value) - 1]);
       mem.speed = Number(value);
+      this._keepSpeed(mem.speed);
     } else if (action === "irstep") {
       this._irSend(ir[value === "up" ? "speed_up" : "speed_down"]);
       // From the speed shown (read from the power, else the last one sent).
       const from = this._plugM?.level || mem.speed || 1;
-      if (irSpeeds.length) mem.speed = Math.min(irSpeeds.length, Math.max(1, from + (value === "up" ? 1 : -1)));
+      if (irSpeeds.length) {
+        mem.speed = Math.min(irSpeeds.length, Math.max(1, from + (value === "up" ? 1 : -1)));
+        this._keepSpeed(mem.speed);
+      }
     } else if (action === "irmode") {
       this._irSend(ir.modes?.[value]);
       mem.mode = value;
@@ -526,10 +537,10 @@ class ClimateAirFanCard extends CaCard {
     return lines.join("");
   }
 
-  // A plug fan's speed (≈ estimated from the power), its power and mode, standby told.
+  // A plug fan's speed (≈ estimated from the power, or kept by a helper), its power and mode, standby told.
   _plugMiniInfo(m) {
     const lines = [];
-    if (m.running && m.level) lines.push(caBar(m.pct, `${m.estimated ? "≈ " : ""}${m.level}/${m.count}`, "mdi:fan"));
+    if (m.running && m.level) lines.push(caBar(m.pct, `${m.estimated || this._config.speed_entity ? "≈ " : ""}${m.level}/${m.count}`, "mdi:fan"));
     const parts = [m.power, m.sub, m.state === "standby" ? m.statusText : ""].filter(Boolean);
     if (parts.length) lines.push(caLine(m.power ? "mdi:flash" : "mdi:tune-variant", parts.join(" · ")));
     // Unknown: why (the power sensor unavailable, its reading stale); plug on: why the fan is not told running.
@@ -577,6 +588,9 @@ class ClimateAirFanCard extends CaCard {
     .est { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 11px; color: var(--secondary-text-color); }
     .est ha-icon { --mdc-icon-size: 13px; flex: none; }
     .est span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    /* What the speed numbers do is told whole, on two lines when the card is narrow. */
+    .est.whole { align-items: flex-start; }
+    .est.whole span { white-space: normal; }
     .supp { flex: none; margin-left: 4px; padding: 0 5px; border-radius: 8px; font-size: 10px; font-weight: 500; letter-spacing: 0; text-transform: none;
             background: color-mix(in srgb, var(--secondary-text-color) 16%, transparent); color: var(--secondary-text-color); }
   `;
