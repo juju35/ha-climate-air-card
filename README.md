@@ -135,6 +135,10 @@ On narrow cards (6 columns of a Sections view), the status pill moves under the 
 |---|---|
 | <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/screenshots/fan-ir-shared-card-dark.png"><img alt="Infrared fan with its shared state" src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/screenshots/fan-ir-shared-card.png" width="400"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/screenshots/fan-ir-shared-mini-dark.png"><img alt="Infrared fan with its shared state, mini card" src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/screenshots/fan-ir-shared-mini.png" width="400"></picture> |
 
+| [Optional IR controls](#customising-infrared-fan-controls), running | Stored speed in standby |
+|---|---|
+| <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/screenshots/fan-ir-options-running-dark.png"><img alt="Active speed outline and oscillation label" src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/screenshots/fan-ir-options-running.png" width="400"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/screenshots/fan-ir-options-standby-dark.png"><img alt="Stored speed in standby with locked controls" src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/screenshots/fan-ir-options-standby.png" width="400"></picture> |
+
 | Ceiling fan | Ceiling fan mini |
 |---|---|
 | <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/screenshots/fan-ceiling-card-dark.png"><img alt="Ceiling fan" src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/screenshots/fan-ceiling-card.png" width="400"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/screenshots/fan-ceiling-mini-dark.png"><img alt="Ceiling fan mini" src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/screenshots/fan-ceiling-mini.png" width="400"></picture> |
@@ -535,6 +539,19 @@ An action is either an **entity** — a `button` or `input_button` is pressed, a
 | `power_off` | ❌ | `ir` | YAML only, with `ir.power`: `ir` (the default) or `plug`. `ir` sends the fan's power key; `plug` turns a running fan off by switching its plug off instead of sending its power key (a fan on standby is still woken by its key) |
 
 In the original power-based mode, without `power_speeds`, the speed of `ir.speeds` is the last one sent, tagged *assumed*. The mode and oscillation are always assumed (infrared tells nothing back); without helper entities they are kept while the page is open. When the plug is switched off, the fan forgets the assumed speed, mode and oscillation (those a helper entity keeps excepted). With the plug on, the fan is **Unknown** (grey, its blades still) when its power sensor reads nothing (an *Unavailable* chip) or when its reading is stale (a *No recent reading* chip): taken more than 2 s before the plug was last switched on (a reading cached from before the relay switched off), or older than `power_max_age`. A stale reading below the threshold still tells **Standby** — a plug switched on whose power stays at 0 W sends no new state. Without a power sensor (`power_entity` unset and none on the plug's device), the plug on shows **Plug on** (*No power sensor* under it), the fan still: the plug is on, the motor may not turn. While the plug is on, the power button is lit in the fan's accent colour (Standby, Unknown, Plug on), the status staying grey; the estimated speed buttons hide while the fan is Unknown. In the visual editor, the entity picker offers the fans first (every `fan` entity), then the switches and lights of metering smart plugs (a power sensor on their device, which has no other appliance; configuration and hidden entities left out), and keeps the entity set listed; `speed_control` is hidden for a fan on a smart plug (its speeds are its IR keys).
+
+#### Customising infrared fan controls
+
+In the full or mini fan editor, expand **Infrared fan options** for a plug or helper.
+Choose separate RGB colours for the active speed outline and oscillation, keep or hide
+the other outlines, label the stored speed while running or in standby, show the
+oscillation state, lock the controls in standby and hide the watt reading independently.
+Existing cards keep their appearance and behaviour. IR state is still inferred from commands.
+
+For a remote with separate start and stop keys, configure `ir.power` with quoted
+`"on"` and `"off"` keys and a `running_entity` helper in YAML. A single power
+action still works. See the [complete configuration](examples/ir-fan-options.yaml)
+and [options, defaults and verification](examples/ir-fan-options.md).
 
 #### Shared state for an infrared fan
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Features
+- Infrared fans can use separate start and stop actions with a shared running helper. The full and mini editors offer optional speed and oscillation colours, stored speed labels, standby locking and power display settings.
+
 ## 2.40.0 - 2026-12-31
 
 ### Features

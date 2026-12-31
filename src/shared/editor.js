@@ -36,6 +36,9 @@ export class CaCardEditor extends HTMLElement {
       show_subtitle: true,
       show_controls: true,
       show_sensors: true,
+      ...(this.constructor.kind === "fan" && caIsPlug(this._config?.entity)
+        ? { show_power: true, show_inactive_borders: true, show_stored_speed: false, show_standby_speed: false, show_oscillation_state: false, lock_standby: false }
+        : {}),
       // The fan and heat pump cards show no filter alert: no toggle for them.
       ...(CA_NO_FILTER.includes(this.constructor.kind) ? {} : { show_alerts: true, show_filter: true, filter_warning: CA_FILTER_WARNING }),
       ...(CA_ART[this.constructor.kind] ? { illustration: "auto", illustration_theme: "auto", room_type: "default" } : {}),
@@ -117,6 +120,17 @@ export class CaCardEditor extends HTMLElement {
             { name: "running_entity", selector: { entity: { domain: "input_boolean" } } },
             { name: "speed_entity", selector: { entity: { domain: "input_select" } } },
             { name: "oscillate_entity", selector: { entity: { domain: "input_boolean" } } },
+            {
+              name: "ir_options",
+              type: "expandable",
+              flatten: true,
+              schema: [
+                { name: "speed_color", selector: { color_rgb: {} } },
+                { name: "oscillation_color", selector: { color_rgb: {} } },
+                ...["show_inactive_borders", "show_stored_speed", "show_standby_speed", "show_oscillation_state", "lock_standby", "show_power"]
+                  .map((name) => ({ name, selector: { boolean: {} } })),
+              ],
+            },
             { name: "power_entity", selector: { entity: { domain: "sensor", device_class: "power" } } },
             { name: "power_threshold", selector: { number: { min: 0, step: 0.5, mode: "box", unit_of_measurement: "W" } } },
             { name: "power_max_age", selector: { number: { min: 0, step: 1, mode: "box", unit_of_measurement: "s" } } },

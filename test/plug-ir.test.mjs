@@ -744,3 +744,148 @@ test("a speed helper without running_entity is set by the card with each speed k
   const mini = mount(lib, "climate-air-fan-mini-card", alone, h);
   assert.match(html(mini), /≈ 2\/3/);
 });
+
+// Options for IR fans. All actions hit makeHass's recording stub.
+const customFan = {
+  ...shared,
+  ir: { ...shared.ir, power: { on: "script.fan_start", off: "script.fan_stop" } },
+  speed_color: [255, 53, 53],
+  oscillation_color: [16, 120, 94],
+  show_stored_speed: true,
+  show_standby_speed: true,
+  show_oscillation_state: true,
+  lock_standby: true,
+};
+
+test("custom IR: separate power actions agree on card, mini and overview", () => {
+  for (const entity of [PLUG, RUN]) {
+    for (const [run, key] of [["off", "fan_start"], ["on", "fan_stop"]]) {
+      const h = sharedHass(run);
+      const cfg = { ...customFan, entity };
+      for (const tag of ["climate-air-fan-card", "climate-air-fan-mini-card"]) {
+        const el = mount(lib, tag, cfg, h);
+        click(el, "power");
+      }
+      const overview = mount(lib, "climate-air-overview-card", { devices: [{ ...cfg, type: "fan" }] }, h);
+      overview._toggleDevice(entity);
+      assert.deepEqual(plain(h.calls), Array(3).fill(["script", "turn_on", { entity_id: "script." + key }]));
+    }
+  }
+});
+
+test("custom IR: missing state or malformed action pairs cannot toggle the plug", () => {
+  for (const state of ["unknown", "unavailable", "off", "on"]) {
+    const h = sharedHass(state);
+    const cfg = state === "on" ? { ...customFan, running_entity: undefined } :
+      state === "off" ? { ...customFan, ir: { power: { on: "script.start" } } } : customFan;
+    click(mount(lib, "climate-air-fan-card", cfg, h), "power");
+    mount(lib, "climate-air-overview-card", { devices: [{ ...cfg, type: "fan" }] }, h)._toggleDevice(PLUG);
+    assert.deepEqual(h.calls, []);
+  }
+});
+
+test("custom IR: an unpowered real plug is restored before the motor can receive a key", () => {
+  const h = sharedHass("off");
+  h.states[PLUG].state = "off";
+  const el = mount(lib, "climate-air-fan-card", customFan, h);
+  click(el, "power");
+  assert.equal(h.calls.length, 1);
+  assert.equal(h.calls[0][0], "switch");
+  assert.equal(h.calls[0][2].entity_id, PLUG);
+  assert.doesNotMatch(html(el), /Stored speed · 2/);
+});
+
+test("custom IR: standby keeps the last step and blocks all keys except Power", () => {
+  const h = sharedHass("off", "3", "off", 47);
+  const el = mount(lib, "climate-air-fan-card", customFan, h);
+  assert.match(html(el), /Stored speed · 3/);
+  assert.match(html(el), /<fieldset class="ir-locked" disabled>/);
+  assert.doesNotMatch(html(el), /class="seg on"|rgb\(255,53,53\)/);
+  for (const action of ["ircorrect", "irstep", "iroscillate", "irmode", "irtimer", "irkey", "irspeed"]) click(el, action, "1");
+  assert.deepEqual(h.calls, []);
+  h.states[RUN] = { ...h.states[RUN], state: "on" };
+  el.hass = { ...h };
+  assert.doesNotMatch(html(el), /<fieldset/);
+  click(el, "ircorrect", "1");
+  assert.deepEqual(plain(h.calls), [["input_select", "select_option", { entity_id: LEVEL, option: "1" }]]);
+});
+
+test("custom IR: active speed and oscillation colours are independent and optional", () => {
+  const h = sharedHass("on", "2", "on", 38);
+  const el = mount(lib, "climate-air-fan-card", customFan, h);
+  assert.match(html(el), /rgb\(255,53,53\)/);
+  assert.match(html(el), /rgb\(16,120,94\)/);
+  assert.match(html(el), /Stored speed/);
+  assert.match(html(el), /class="seg on" data-action="ircorrect" data-value="2"/);
+  assert.match(html(el), /class="supp">Enabled/);
+  assert.match(html(el), /38 W/);
+  h.states[SWING] = { ...h.states[SWING], state: "off" };
+  el.hass = { ...h };
+  assert.doesNotMatch(html(el), /rgb\(16,120,94\)/);
+  assert.match(html(el), /class="supp">Disabled/);
+  h.states[SWING] = { ...h.states[SWING], state: "unavailable" };
+  el.hass = { ...h };
+  assert.match(html(el), /class="supp">Unknown/);
+  const bare = mount(lib, "climate-air-fan-card", shared, h);
+  assert.doesNotMatch(html(bare), /Stored speed|<fieldset|rgb\(255,53,53\)/);
+});
+
+test("custom IR: invalid RGB cannot inject styles and hidden watts remain a measurement", () => {
+  const h = sharedHass("on", "2", "on", 37);
+  for (const value of ["red;}body{", [0, -1, 0], [1, 2, 256], [0, "red;}body{", 1], [1.5, 2, 3], [1]]) {
+    const cfg = { ...customFan, speed_color: value, oscillation_color: value, show_power: false, show_inactive_borders: false };
+    const el = mount(lib, "climate-air-fan-card", cfg, h);
+    assert.doesNotMatch(html(el), /red;\}body|37 W|ir-swing/);
+    assert.match(html(el), /\.seg:not\(\.on\) \{border-color:transparent/);
+    assert.equal(el._plugM.level, 2);
+  }
+  const measured = mount(lib, "climate-air-fan-card", { entity: PLUG, power_entity: POWER, show_power: false, power_speeds: [18, 37, 45] }, h);
+  assert.equal(measured._plugM.level, 2);
+  assert.doesNotMatch(html(measured), />37 W</);
+});
+
+test("custom IR: full and mini editors expose two colours and six switches only for plug fans", () => {
+  for (const tag of ["climate-air-fan-card", "climate-air-fan-mini-card"]) {
+    const ed = new (lib.customElements.get(tag + "-editor"))();
+    ed.setConfig({ ...customFan, type: "custom:" + tag });
+    ed.hass = sharedHass();
+    const group = ed._form.schema.find((f) => f.name === "ir_options");
+    assert.equal(group.flatten, true);
+    assert.equal(group.schema.filter((f) => f.selector.color_rgb).length, 2);
+    assert.equal(group.schema.filter((f) => f.selector.boolean).length, 6);
+    for (const field of [group, ...group.schema]) assert.doesNotMatch(ed._form.computeLabel(field), /^ed_/);
+    ed._valueChanged({ stopPropagation() {}, detail: { value: { ...ed._form.data, show_power: false } } });
+    assert.deepEqual(plain(ed._config.ir), customFan.ir);
+    assert.equal(ed._config.show_power, false);
+    assert.equal(ed._config.show_inactive_borders, undefined);
+    ed.setConfig({ entity: "fan.bedroom_fan_fan" });
+    assert.ok(!ed._form.schema.some((f) => f.name === "ir_options"));
+  }
+});
+
+test("custom IR: overview forwards the options and hiding watts preserves the speed", () => {
+  const h = sharedHass("on", "2", "off", 38);
+  const cfg = { ...customFan, type: "fan", show_power: false, show_inactive_borders: false };
+  const ov = mount(lib, "climate-air-overview-card", { devices: [cfg], zoom: false }, h);
+  const tile = ov._items.find((x) => x.id === PLUG);
+  assert.match(tile.text, /2\/3/);
+  assert.doesNotMatch(tile.text, /38 W/);
+  ov._tap(PLUG);
+  const expanded = ov.shadowRoot.querySelector(".panel").children[0];
+  for (const key of ["speed_color", "oscillation_color", "show_inactive_borders", "show_stored_speed",
+    "show_standby_speed", "show_oscillation_state", "lock_standby", "show_power"]) {
+    assert.deepEqual(plain(expanded._config[key]), cfg[key]);
+  }
+});
+
+test("custom IR: script payload and explicit power_off plug policy", () => {
+  for (const [run, key] of [["off", "start"], ["on", "stop"]]) {
+    const h = sharedHass(run);
+    const cmd = (key) => ({ action: "script.ir_fan_command", data: { key } });
+    const cfg = { ...customFan, ir: { power: { on: cmd("start"), off: cmd("stop") } } };
+    click(mount(lib, "climate-air-fan-card", cfg, h), "power");
+    assert.deepEqual(plain(h.calls), [["script", "ir_fan_command", { key }]]);
+    click(mount(lib, "climate-air-fan-card", { ...cfg, power_off: "plug" }, h), "power");
+    assert.deepEqual(plain(h.calls[1]), run === "on" ? ["switch", "turn_off", { entity_id: PLUG }] : plain(h.calls[0]));
+  }
+});
