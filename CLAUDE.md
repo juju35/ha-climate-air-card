@@ -30,6 +30,7 @@ node --test test/*.test.mjs
 workflow (`gh workflow run release.yml`), when the maintainer asks for it. It publishes the version of `main` if it
 has no tag yet. The notes
 gather the CHANGELOG sections of every version since the previous tag.
+`release-notes.sh` opens them with a call for support (Buy Me a Coffee, a star): never write these in the CHANGELOG.
 **Never create a tag by hand.**
 `dist/` is **not** committed — the bundle is built in CI and attached to the release.
 
