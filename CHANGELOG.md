@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Features
+- Infrared fans can use shared Home Assistant helpers for running state, speed and oscillation, including a script example for cyclic remotes.
+
 ### Performance
 - The JavaScript files of the release are minified: they are about a quarter smaller, so dashboards download and read them faster. Nothing else changes.
 

@@ -600,3 +600,147 @@ test("show_controls: false makes the cards read-only — no power button on the 
   // The other device cards follow.
   assert.doesNotMatch(html(mount(lib, "climate-air-purifier-mini-card", { show_controls: false }, hass())), /data-action="power"/);
 });
+
+// The same queued HA script handles the dashboard and external remotes.
+const RUN = "input_boolean.ir_fan_running";
+const LEVEL = "input_select.ir_fan_speed";
+const SWING = "input_boolean.ir_fan_oscillating";
+const shared = {
+  entity: PLUG,
+  running_entity: RUN,
+  speed_entity: LEVEL,
+  oscillate_entity: SWING,
+  ir: { power: "script.fan_power", speed_up: "script.fan_step", oscillate: "script.fan_swing" },
+};
+
+function sharedHass(run = "on", level = "2", swing = "off", watts = 0) {
+  const h = hass(watts);
+  h.states[RUN] = { entity_id: RUN, state: run, attributes: {} };
+  h.states[LEVEL] = { entity_id: LEVEL, state: level, attributes: { options: ["1", "2", "3"] } };
+  h.states[SWING] = { entity_id: SWING, state: swing, attributes: {} };
+  return h;
+}
+
+test("shared IR: one helper update redraws every screen, independent of watts", () => {
+  const h = sharedHass("on", "3", "off", 0);
+  const card = mount(lib, "climate-air-fan-card", { ...shared, power_speeds: [18, 26, 34] }, h);
+  const mini = mount(lib, "climate-air-fan-mini-card", shared, h);
+  const overview = mount(lib, "climate-air-overview-card", { devices: [{ ...shared, type: "fan" }], zoom: false }, h);
+  const tile = () => overview._items.find((x) => x.id === PLUG);
+  assert.match(html(card), /3<small> \/ 3/);
+  assert.doesNotMatch(html(card), /18 \/ 26 \/ 34 W/);
+  assert.match(html(mini), /3\/3/);
+  assert.match(tile().text, /3\/3/);
+  const update = (id, state) => {
+    h.states[id] = { ...h.states[id], state };
+    for (const screen of [card, mini, overview]) screen.hass = { ...h };
+  };
+  update(LEVEL, "1");
+  assert.match(html(card), /1<small> \/ 3/);
+  assert.match(html(mini), /1\/3/);
+  assert.match(tile().text, /1\/3/);
+  update(SWING, "on");
+  assert.match(html(card), /Oscillation · assumed/);
+  assert.match(html(mini), /class="round on" data-action="iroscillate"/);
+  assert.equal(tile().art.osc, true);
+  update(POWER, "47");
+  update(RUN, "off");
+  assert.match(html(card), /k-fan st-standby/);
+  assert.equal(tile().art.running, false);
+  update(POWER, "unavailable");
+  update(RUN, "on");
+  assert.match(html(card), /1<small> \/ 3/);
+  assert.equal(tile().art.running, true);
+  update(PLUG, "off");
+  assert.match(html(card), /k-fan st-off/);
+  assert.deepEqual(h.calls, []);
+  overview._tap(PLUG);
+  const expanded = overview.shadowRoot.querySelector(".panel").children[0];
+  assert.equal(expanded._config.running_entity, RUN);
+  assert.equal(expanded._config.speed_entity, LEVEL);
+});
+
+test("shared IR: a key sends one command, never a second write or a speculative speed", () => {
+  const h = sharedHass();
+  const el = mount(lib, "climate-air-fan-card", shared, h);
+  click(el, "irstep", "up");
+  click(el, "iroscillate");
+  click(el, "power");
+  assert.deepEqual(plain(h.calls), ["fan_step", "fan_swing", "fan_power"].map((key) => ["script", "turn_on", { entity_id: "script." + key }]));
+  assert.equal(el._plugM.level, 2);
+  assert.equal(el._plugM.osc, false);
+  assert.match(html(el), /Numbers correct the stored speed/);
+  click(el, "ircorrect", "4");
+  click(el, "ircorrect", "1");
+  assert.deepEqual(plain(h.calls.slice(3)), [["input_select", "select_option", { entity_id: LEVEL, option: "1" }]]);
+});
+
+test("shared IR: no physical plug required, no extra boolean toggle at startup", () => {
+  const h = sharedHass("off", "3");
+  const cfg = { ...shared, entity: RUN };
+  const full = mount(lib, "climate-air-fan-card", cfg, h);
+  assert.match(html(full), /k-fan st-standby/);
+  click(full, "power");
+  const ov = mount(lib, "climate-air-overview-card", { devices: [{ ...cfg, type: "fan" }] }, h);
+  ov._toggleDevice(RUN);
+  assert.deepEqual(plain(h.calls), Array(2).fill(["script", "turn_on", { entity_id: "script.fan_power" }]));
+  full.hass = sharedHass("on", "3");
+  assert.match(html(full), /3<small> \/ 3/);
+});
+
+test("shared IR: unknown helpers never fall back to a power band or browser memory", () => {
+  const h = sharedHass("unavailable", "unknown", "off", 47);
+  const cfg = { ...shared, power_speeds: [18, 26, 34] };
+  const el = mount(lib, "climate-air-fan-card", cfg, h);
+  assert.equal(el._plugM.state, "unknown");
+  assert.equal(el._plugM.level, 0);
+  assert.doesNotMatch(html(el), /data-action="ircorrect"/);
+  const invalid = sharedHass("on", "2", "on", 47);
+  invalid.states[LEVEL].attributes.options = ["1", "2", "5"];
+  el.hass = invalid;
+  assert.equal(el._plugM.level, 0);
+  assert.doesNotMatch(html(el), /data-action="ircorrect"/);
+  const four = sharedHass("on", "4");
+  four.states[LEVEL].attributes.options.push("4");
+  el.hass = four;
+  assert.equal(el._plugM.level, 4);
+  assert.equal(el._plugM.count, 4);
+});
+
+test("shared IR: dedicated speed keys still send their own commands", () => {
+  const h = sharedHass();
+  const el = mount(lib, "climate-air-fan-card", { ...shared, ir: IR }, h);
+  assert.match(html(el), /data-action="irspeed" data-value="2" aria-pressed="true"/);
+  assert.doesNotMatch(html(el), /ircorrect/);
+  click(el, "irspeed", "1");
+  assert.equal(h.calls[0][2].value, "S1");
+  assert.equal(el._plugM.level, 2);
+});
+
+test("shared IR: full and mini editors expose the same three helpers only for plug fans", () => {
+  for (const tag of ["climate-air-fan-card", "climate-air-fan-mini-card"]) {
+    const ed = new (lib.customElements.get(tag + "-editor"))();
+    ed.setConfig({ ...shared, type: "custom:" + tag });
+    ed.hass = sharedHass();
+    for (const [key, domain] of [["running_entity", "input_boolean"], ["speed_entity", "input_select"], ["oscillate_entity", "input_boolean"]]) {
+      const field = ed._form.schema.find((f) => f.name === key);
+      assert.equal(field.selector.entity.domain, domain);
+      assert.doesNotMatch(ed._form.computeLabel(field), /^ed_/);
+    }
+    ed.setConfig({ entity: "fan.bedroom_fan_fan" });
+    assert.ok(!ed._form.schema.some((f) => f.name === "running_entity"));
+  }
+});
+
+test("a speed helper without running_entity is set by the card with each speed key", () => {
+  const h = sharedHass("on", "2", "off", 47);
+  const { running_entity: _shared, ...alone } = shared;
+  const el = mount(lib, "climate-air-fan-card", { ...alone, ir: { ...IR, speed_up: "script.fan_step" } }, h);
+  const kept = () => plain(h.calls.filter(([domain]) => domain === "input_select").map((c) => c[2].option));
+  click(el, "irspeed", "3");
+  assert.deepEqual(kept(), ["3"]);
+  click(el, "irstep", "up");
+  assert.deepEqual(kept(), ["3", "3"], "from the speed shown");
+  const mini = mount(lib, "climate-air-fan-mini-card", alone, h);
+  assert.match(html(mini), /≈ 2\/3/);
+});
