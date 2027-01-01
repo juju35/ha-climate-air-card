@@ -12,7 +12,10 @@ import { caPowerW } from "./heat-pumps.js";
 export const CA_PLUG_DOMAINS = ["switch", "input_boolean", "light"];
 export const caIsPlug = (id) => CA_PLUG_DOMAINS.includes(String(id || "").split(".")[0]);
 // The options of a plug fan, handed by the overview to the card it unfolds.
-export const CA_PLUG_KEYS = ["power_entity", "power_threshold", "power_max_age", "power_speeds", "running_entity", "speed_entity", "ir", "oscillate_entity", "mode_entity", "power_off"];
+export const CA_PLUG_KEYS = [
+  "power_entity", "power_threshold", "power_max_age", "power_speeds", "running_entity", "speed_entity", "ir", "oscillate_entity", "mode_entity", "power_off",
+  "speed_color", "oscillation_color", "show_inactive_borders", "show_standby_speed", "show_oscillation_state", "lock_standby", "show_power",
+];
 // The running threshold (W) of a plug fan with no `power_speeds` nor `power_threshold`: above a plug's own draw.
 export const CA_PLUG_THRESHOLD = 3;
 
@@ -216,9 +219,24 @@ export function caPlugFan(states, id, c, powerId, now = Date.now()) {
 // when the plug is just toggled. A plug that is off is turned on (the fan, unpowered, could not receive a key); a plug
 // on sends the fan's own power key and stays on (the fan goes to standby), unless `power_off: plug` turns a running
 // fan off by its plug. An input_boolean standing for the fan always sends the key and follows it.
-export function caPlugPowerCalls(id, c, plugOn, running) {
+export function caPlugPowerCalls(id, c, plugOn, running, states) {
   const ir = caIrBlock(c);
   if (!ir.power) return null;
+  // A pair needs an explicit running helper. Never guess which command to send
+  // from a watt reading, or let a partial pair fall through to a relay toggle.
+  const power = ir.power;
+  // A dashboard written in YAML files reads a bare `on` as `true`.
+  if (typeof power === "object" && ["on", "off", "true", "false"].some((k) => k in power)) {
+    const start = caIrCall(power.on ?? power.true);
+    const stop = caIrCall(power.off ?? power.false);
+    const helper = states?.[c.running_entity]?.state;
+    if (!start || !stop || typeof c.running_entity !== "string" || !c.running_entity.startsWith("input_boolean.") || !["on", "off"].includes(helper)) return [];
+    if (!id.startsWith("input_boolean.")) {
+      if (!["on", "off"].includes(states[id]?.state)) return [];
+      if (states[id].state === "off" || (helper === "on" && c.power_off === "plug")) return null;
+    }
+    return [helper === "on" ? stop : start];
+  }
   // A shared script is the only writer when the running helper is also the card's entity.
   const key = caIrCall(ir.power);
   if (c.running_entity === id) return key ? [key] : [];
