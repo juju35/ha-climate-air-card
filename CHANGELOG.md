@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.42.0 - 2027-01-01
 
 ### Features
 - **Infrared fan**: separate *on* and *off* keys in `ir.power`, with a `running_entity`. Optional settings, on the card and its mini card: a colour for the active speed and for the oscillation, the stored speed in standby, the state of the oscillation, controls locked in standby, and the watts hidden. Nothing changes without them (#186).
