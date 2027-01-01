@@ -294,9 +294,10 @@ class ClimateAirPurifierCard extends CaCard {
       const v = m.pm25 != null ? `PM2.5 ${caFmtNum(this._intlLang(), m.pm25, 0)} µg/m³` : `AQI ${caFmtNum(this._intlLang(), m.aqi, 0)}`;
       lines.push(`<div class="line aqline"><ha-icon icon="mdi:blur"></ha-icon><span><b>${caEsc(v)}</b>${m.aq ? ` · ${caEsc(this._aqText(m))}` : ""}</span></div>`);
     } else if (m.aq) lines.push(`<div class="line aqline"><ha-icon icon="mdi:blur"></ha-icon><span><b>${caEsc(this._aqText(m))}</b></span></div>`);
-    if (m.running) lines.push(this._miniSpeed(this._r.id, m.pct, `${Math.round(m.pct)} %`));
+    // `show_speed: false`: no speed bar here, its controls stay on the full card.
+    if (m.running && this._config.show_speed !== false) lines.push(this._miniSpeed(this._r.id, m.pct, `${Math.round(m.pct)} %`));
     if (m.running && m.sub) lines.push(caLine(CA_PRESET_ICON(m.modeIcon) || "mdi:tune-variant", m.sub));
-    lines.push(this._filterLine(m.filterState));
+    lines.push(this._filterLine(m.filterState, this._t("filter_remaining")));
     return lines.join("");
   }
 

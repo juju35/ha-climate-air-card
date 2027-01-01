@@ -601,13 +601,14 @@ export class CaCard extends CaElement {
   }
 
   // The filter's line: its life as a bar (tinted when worn), else its state from the dirty-filter sensor.
-  _filterLine(f) {
+  // `label`: said before the bar, where another one stands above it.
+  _filterLine(f, label = "") {
     if (!this._config.show_filter || !f.known) return "";
     const cls = f.level === "replace" ? " low" : f.level ? " soon" : "";
     const hours = f.hours != null ? ` · ${this._t("hours", { n: caFmtNum(this._intlLang(), f.hours, 0) })}` : "";
     const title = caEsc(`${this._t("filter")}${this._t("colon")}${(!f.level && f.left) || this._filterText(f)}${hours}`);
     const more = f.entity ? ` data-more-info="${caEsc(f.entity)}" role="button" tabindex="0"` : "";
-    if (f.pct != null) return `<div class="filter${cls}" title="${title}"${more}>${caBar(f.pct, `${Math.round(f.pct)} %`, "mdi:air-filter")}</div>`;
+    if (f.pct != null) return `<div class="filter${cls}" title="${title}"${more}>${caBar(f.pct, `${Math.round(f.pct)} %`, "mdi:air-filter", label)}</div>`;
     // No life figure: the state alone ("Filter OK"), left to the alert chip once dirty; only its hours of use: those.
     if (f.level && this._config.show_alerts) return "";
     if (!f.level && f.left) return `<div class="filter" title="${title}"${more}>${caLine("mdi:air-filter", `${this._t("filter")}${this._t("colon")}${f.left}`)}</div>`;
