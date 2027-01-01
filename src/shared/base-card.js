@@ -182,6 +182,8 @@ export class CaCard extends CaElement {
   setConfig(config) {
     if (!config) throw new Error("Invalid configuration");
     this._config = { ...this.constructor.defaults, ...config };
+    // `read_only`: no control, and no call to Home Assistant whatever is pressed (see _call).
+    if (config.read_only) this._config.show_controls = false;
     // show_title / show_subtitle: the header's title / subtitle, hidden by the stylesheet
     this.toggleAttribute?.("hide-title", config.show_title === false);
     this.toggleAttribute?.("hide-subtitle", config.show_subtitle === false);
@@ -434,7 +436,12 @@ export class CaCard extends CaElement {
     const hero = m.illustrated
       ? `<div class="hero"><div class="info">${this._heroInfo(m)}${chips}</div>${m.powerBtn}</div>`
       : `<div class="hero">${this._picture(m)}<div class="info">${this._heroInfo(m)}${chips}</div></div>`;
-    caWrite(target, `${this._styles(m.color, m.badgeColor)}<ha-card>${head}${hero}${c.show_controls && m.online ? this._controls(m) : ""}</ha-card>`);
+    caWrite(target, `${this._styles(m.color, m.badgeColor)}<ha-card>${head}${hero}${c.show_controls && m.online ? this._controls(m) : ""}${this._below(m)}</ha-card>`);
+  }
+
+  // What a card adds under its controls, shown even without them (the heat pump's circuits and sections).
+  _below() {
+    return "";
   }
 
   // Whether the body shows the mode (m.sub) already: the full card's hero (`full`), else the compact mini card's
@@ -619,10 +626,15 @@ export class CaCard extends CaElement {
   }
 
   _resetFilter(id) {
+    this._confirmed(id, () => this._call("button", "press", { entity_id: id }));
+  }
+
+  // A tap arms, a second one within CA_RESET_ARM ms does it.
+  _confirmed(id, act) {
     clearTimeout(this._armTimer);
     if (this._armedReset === id) {
       this._armedReset = null;
-      this._call("button", "press", { entity_id: id });
+      act();
     } else {
       this._armedReset = id;
       this._armTimer = setTimeout(() => {
@@ -779,6 +791,7 @@ export class CaCard extends CaElement {
   // also surface as an unhandled rejection.
   // Resolves to whether Home Assistant accepted the call; a refused call is not an unhandled rejection.
   _call(domain, service, data) {
+    if (this._config.read_only) return Promise.resolve(false);
     return Promise.resolve(this._hass.callService(domain, service, data)).then(
       () => true,
       () => false,
@@ -801,7 +814,7 @@ export class CaCard extends CaElement {
       return;
     }
     if (d.press) {
-      this._call("button", "press", { entity_id: d.press });
+      this._call(d.press.split(".")[0], "press", { entity_id: d.press });
       return;
     }
     if (d.action === "zoom") {
@@ -853,9 +866,9 @@ export class CaCard extends CaElement {
     const value = el.value;
     let send;
     if (d.range === "percentage") send = () => this._call("fan", "set_percentage", { entity_id: d.fan || id, percentage: Number(value) });
-    else if (d.number) send = () => this._call("number", "set_value", { entity_id: d.number, value: Number(value) });
+    else if (d.number) send = () => this._call(d.number.split(".")[0], "set_value", { entity_id: d.number, value: Number(value) });
     else if (d.humidity) send = () => this._call("climate", "set_humidity", { entity_id: id, humidity: Number(value) });
-    else if (d.select) send = () => this._call("select", "select_option", { entity_id: d.select, option: value });
+    else if (d.select) send = () => this._call(d.select.split(".")[0], "select_option", { entity_id: d.select, option: value });
     else if (d.attrService) send = () => this._call(id.split(".")[0], d.attrService, { entity_id: id, [d.attr]: value });
     else send = this._extraSend?.(d, value);
     if (!send) return;

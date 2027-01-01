@@ -331,3 +331,17 @@ test("the header holds an air conditioner of any model, at its size", { skip }, 
     await page.close();
   }
 });
+
+test("read_only: the unfolded card of a device has no control either, the others keep theirs", { skip }, async () => {
+  const page = await open({ devices: [{ entity: PURIFIER, read_only: true }] });
+  await page.tile(PURIFIER).locator(".name").click();
+  const seen = () => page.evaluate((id) => {
+    const root = window.el.shadowRoot;
+    const tile = root.querySelector(`.dev[data-id="${id}"]`);
+    const card = root.querySelector(".panel").firstElementChild;
+    return [tile.querySelectorAll(".pw, .ctl").length, card?._config.read_only, card?.shadowRoot.querySelectorAll("[data-action], [data-toggle], input").length, root.querySelectorAll(".pw").length > 3];
+  }, PURIFIER);
+  assert.deepEqual(await seen(), [0, true, 0, true]);
+  assert.deepEqual(await page.calls(), []);
+  await page.close();
+});

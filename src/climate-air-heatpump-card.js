@@ -109,6 +109,17 @@ CA_ART.heatpump = {
     cls: [`ph-${s.phase || "off"}`, s.active ? "active" : "", s.sourceOn ? "srcon" : "", s.circulating ? "circ" : "", s.defrost ? "defrost" : ""],
   }),
   styles: `
+    /* The circuits and sections: a line each, unfolded on a click. */
+    .hpsecs { display: flex; flex-direction: column; margin-top: 4px; }
+    .hpsec { border-top: 1px solid var(--divider-color, rgba(128,128,128,.2)); }
+    .hphead { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 4px 0; border: 0; background: none; font: inherit; font-size: 13px; color: var(--primary-text-color); text-align: left; cursor: pointer; }
+    .hphead > ha-icon { --mdc-icon-size: 18px; flex: none; color: var(--secondary-text-color); }
+    .hphead:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: -2px; border-radius: 6px; }
+    .hpname { flex: 1 1 auto; min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
+    .hpsum { flex: 0 1 auto; text-align: right; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
+    .hpon { flex: none; padding: 1px 8px; border-radius: 10px; font-size: 11px; background: var(--secondary-background-color, rgba(128,128,128,.15)); }
+    .hpon.on, .chip.hpok { background: color-mix(in srgb, var(--success-color, #43a047) 18%, transparent); color: color-mix(in srgb, var(--success-color, #43a047) 55%, var(--primary-text-color)); }
+    .hpbody { display: flex; flex-direction: column; gap: 8px; padding: 2px 0 12px; }
     .picture.k-heatpump { aspect-ratio: 120 / 94; }
     .hero .picture.k-heatpump { width: 112px; }
     ha-card.mini .picture.k-heatpump { width: 84px; height: 66px; }
@@ -175,6 +186,34 @@ const caHpModeIcon = (o) => {
   if (/hors.?gel|frost/i.test(s)) return "mdi:snowflake-thermometer";
   return "mdi:fire";
 };
+
+// ── Circuits and sections (`circuits`, `sections`, YAML only) ──
+// The kinds of section with a name and an icon of their own; any other one is given its name.
+const CA_HP_SECTIONS = {
+  cooling: ["st_cooling", "mdi:snowflake"],
+  hot_water: ["dhw_target", "mdi:water-boiler"],
+  circulation: ["st_circulation", "mdi:autorenew"],
+  backup_heater: ["backup", "mdi:radiator"],
+  system: ["hp_system", "mdi:gauge"],
+};
+const caHpList = (v) => (Array.isArray(v) ? v : []).filter((x) => x && typeof x === "object");
+
+// The circuits then the sections written in the options, in one shape: { key, name (or the key of its text), icon, open,
+// circuit, rows: [{ entity, name, icon, confirm }] }.
+const caHpSections = (config) => {
+  const rows = (list) => (Array.isArray(list) ? list : []).map((e) => (typeof e === "string" ? { entity: e } : e)).filter((e) => typeof e?.entity === "string");
+  const circuits = caHpList(config.circuits).map((c, i) => ({ key: `c${i}`, name: c.name, text: "hp_circuit", n: i + 1, icon: c.icon || "mdi:heating-coil", open: c.open === true, circuit: c, rows: rows(c.entities) }));
+  const sections = caHpList(config.sections).map((s, i) => {
+    const [text, icon] = CA_HP_SECTIONS[s.type] || ["options", "mdi:tune-variant"];
+    return { key: `s${i}`, name: s.name, text, icon: s.icon || icon, open: s.open === true, circuit: null, rows: rows(s.entities) };
+  });
+  return [...circuits, ...sections];
+};
+// A setpoint held as the target of the entity, not as its state.
+const caHpThermo = (id) => /^(water_heater|climate)\./.test(id);
+const CA_HP_CIRCUIT = ["climate", "target", "mode", "flow", "return", "delta_t", "pump", "mixer"];
+const caHpSectionIds = (config) =>
+  caHpSections(config).flatMap((s) => [...(s.circuit ? CA_HP_CIRCUIT.map((k) => s.circuit[k]) : []), ...s.rows.map((r) => r.entity)]).filter((id) => typeof id === "string");
 
 class ClimateAirHeatpumpCard extends CaClimateCard {
   static get kind() {
@@ -243,6 +282,7 @@ class ClimateAirHeatpumpCard extends CaClimateCard {
       ...caHeatPumpZones(this._hass, r.id, this._config.exclude, this._config.zone_temps).flatMap((z) => [z.setpoint, z.temp].filter(Boolean)),
       // A top-level outdoor_temp entity (often a weather entity) is not a role, so track it for the redraw.
       ...(this._config.outdoor_temp ? [this._config.outdoor_temp] : []),
+      ...caHpSectionIds(this._config),
     ];
   }
 
@@ -497,6 +537,155 @@ class ClimateAirHeatpumpCard extends CaClimateCard {
     return this._section(this._t("dhw_target"), body, "mdi:water-boiler");
   }
 
+  // ── Circuits and sections ──
+  _below(m) {
+    const html = caHpSections(this._config).map((s) => this._hpSection(s)).filter(Boolean);
+    return html.length ? `<div class="hpsecs">${html.join("")}</div>` : "";
+  }
+
+  // One of them: folded, its name and its main figures; unfolded, its controls. Nothing when none of its entities exists.
+  _hpSection(s) {
+    const body = s.circuit ? this._hpCircuit(s) : this._hpRows(s.rows);
+    if (!body.html) return "";
+    const open = this._hpOpen?.[s.key] ?? s.open;
+    const name = s.name || `${this._t(s.text)}${s.n ? ` ${s.n}` : ""}`;
+    const sum = body.sum.filter(Boolean).slice(0, 2).join(" · ");
+    const pill = body.on == null ? "" : `<span class="hpon${body.on ? " on" : ""}">${caEsc(body.onText)}</span>`;
+    return (
+      `<div class="hpsec"><button class="hphead" data-action="hpfold" data-value="${s.key}" aria-expanded="${open}"><ha-icon icon="${caEsc(s.icon)}"></ha-icon><span class="hpname">${caEsc(name)}</span>` +
+      `<span class="hpsum">${caEsc(sum)}</span>${pill}<ha-icon class="hpchev" icon="${open ? "mdi:chevron-down" : "mdi:chevron-right"}"></ha-icon></button>${open ? `<div class="hpbody">${body.html}</div>` : ""}</div>`
+    );
+  }
+
+  // Whether the circuits and sections can be set: not on a read-only card, nor without its controls.
+  _hpSettable() {
+    return this._config.show_controls !== false;
+  }
+
+  _hpChip(id, label, icon) {
+    const st = this._st(id);
+    if (!st) return "";
+    const on = /^(binary_sensor|switch|input_boolean)\./.test(id) && st.state === "on";
+    const value = this._avail(id) ? this._fmtSensor(id) : this._t("st_unavailable");
+    return this._chip(caEsc(icon || st.attributes.icon || "mdi:information-outline"), `${label} ${value}`, on ? "hpok" : "", this._label(id), id);
+  }
+
+  // The target and the modes of a climate or water_heater entity.
+  _hpThermostat(id, label) {
+    const st = this._st(id);
+    if (!this._avail(id)) return st ? this._hpChip(id, label) : "";
+    const a = st.attributes;
+    const dhw = id.startsWith("water_heater.");
+    const modes = (dhw ? a.operation_list : a.hvac_modes) || [];
+    const at = (o) => `${id}|${o}`;
+    const text = (o) => this._fmtState(id, o.slice(id.length + 1));
+    return (
+      (a.temperature != null ? this._setpointStepper(id, label || this._t("target")) : "") +
+      this._segments("hpmodeof", modes.map(at), at((dhw && a.operation_mode) || st.state), text, dhw ? null : (o) => CA_MODE_ICONS[o.slice(id.length + 1)])
+    );
+  }
+
+  _hpSelect(id, label) {
+    const options = this._st(id).attributes.options || [];
+    if (options.length < 2 || options.length > 4 || options.join("").length > 28) return this._selectEntity(id, label);
+    return this._segments("hpmodeof", options.map((o) => `${id}|${o}`), `${id}|${this._val(id)}`, (o) => this._fmtState(id, o.slice(id.length + 1)), null);
+  }
+
+  // A heating circuit: its target and mode (of its climate entity, or a number and a select), then what it measures.
+  _hpCircuit({ circuit: c, rows }) {
+    const set = this._hpSettable();
+    const html = [];
+    const sum = [];
+    const goal = c.climate || c.target;
+    const target = this._st(goal) && (String(goal).startsWith("climate.") ? Number(this._st(goal).attributes.temperature ?? Number.NaN) : this._num(goal));
+    if (Number.isFinite(target)) sum.push(this._temp(target, 1));
+    if (set && this._st(c.climate)) html.push(this._hpThermostat(c.climate));
+    if (set && this._avail(c.target)) html.push(this._setpointControl(c.target, this._t("target")));
+    if (set && this._avail(c.mode)) html.push(this._hpSelect(c.mode, this._t("mode")));
+    const chips = [];
+    if (!set && Number.isFinite(target)) chips.push(this._chip("mdi:thermostat", `${this._t("target")} ${this._temp(target, 1)}`, "", "", goal));
+    if (!set) for (const id of [c.climate, c.mode]) if (this._st(id)) chips.push(this._chip("mdi:tune-variant", `${this._t("mode")} ${this._fmtState(id)}`, "", "", id));
+    const flow = this._num(c.flow);
+    const back = this._num(c.return);
+    if (this._st(c.flow)) chips.push(this._hpChip(c.flow, this._t("flow_temp"), "mdi:thermometer"));
+    if (this._st(c.return)) chips.push(this._hpChip(c.return, this._t("return_temp"), "mdi:thermometer"));
+    if (flow != null && back != null) sum.push(`${caFmtNum(this._intlLang(), flow, 0)} → ${this._temp(back, 0)}`);
+    else if (flow != null) sum.push(this._temp(flow, 0));
+    if (this._st(c.delta_t)) chips.push(this._hpChip(c.delta_t, this._t("delta_t"), "mdi:swap-vertical"));
+    else if (flow != null && back != null) chips.push(this._chip("mdi:swap-vertical", `${this._t("delta_t")} ${caFmtNum(this._intlLang(), Math.abs(flow - back), 1)} ${this._unit() === "°F" ? "°F" : "K"}`));
+    if (this._st(c.pump)) chips.push(this._hpChip(c.pump, this._t("hp_pump"), "mdi:pump"));
+    if (this._st(c.mixer)) chips.push(this._hpChip(c.mixer, this._t("hp_mixer"), "mdi:valve"));
+    if (chips.length) html.push(`<div class="chips">${chips.join("")}</div>`);
+    html.push(this._hpRows(rows).html);
+    return { html: html.join(""), sum };
+  }
+
+  // Any list of entities, each drawn by what it is: the controls first, then the switches, then the readings.
+  _hpRows(rows) {
+    const set = this._hpSettable();
+    const controls = [];
+    const toggles = [];
+    const chips = [];
+    const sum = [];
+    let on = null;
+    let onText = "";
+    for (const row of rows) {
+      const id = row.entity;
+      const st = this._st(id);
+      if (!st) continue;
+      const domain = id.split(".")[0];
+      const label = row.name || this._label(id);
+      const ok = this._avail(id);
+      const thermostat = domain === "climate" || domain === "water_heater";
+      const twoState = ["switch", "input_boolean", "binary_sensor", "light", "fan"].includes(domain);
+      if (on == null && twoState && ok) {
+        on = st.state === "on";
+        onText = this._fmtState(id);
+      } else if (ok && thermostat) {
+        const cur = Number(st.attributes.current_temperature ?? Number.NaN);
+        const target = Number(st.attributes.temperature ?? Number.NaN);
+        sum.push([cur, target].filter(Number.isFinite).map((v, i, all) => (i === all.length - 1 ? this._temp(v, 0) : caFmtNum(this._intlLang(), v, 0))).join(" → "));
+      } else if (ok && this._num(id) != null) sum.push(this._fmtSensor(id));
+      if (!set || !ok || domain === "sensor" || domain === "binary_sensor") {
+        const text = thermostat && ok ? this._chip("mdi:thermostat", `${label} ${sum.at(-1) || this._fmtState(id)}`, "", "", id) : this._hpChip(id, label, row.icon);
+        chips.push(text);
+      } else if (thermostat) controls.push(this._hpThermostat(id, label));
+      else if (domain === "select" || domain === "input_select") controls.push(`<div class="grid">${this._selectEntity(id, label)}</div>`);
+      else if (domain === "number" || domain === "input_number") controls.push(this._setpointControl(id, label));
+      else if (domain === "button" || domain === "input_button") toggles.push(this._hpToggle(id, label, row, "mdi:gesture-tap-button"));
+      else if (twoState) toggles.push(this._hpToggle(id, label, row, "mdi:toggle-switch-outline"));
+      else chips.push(this._hpChip(id, label, row.icon));
+    }
+    const html = [...controls, this._toggles(toggles), chips.length ? `<div class="chips">${chips.join("")}</div>` : ""].join("");
+    return { html, sum, on, onText };
+  }
+
+  // A switch or a button; with `confirm: true`, a first tap asks for a second one (a disinfection at 70 °C).
+  _hpToggle(id, label, row, icon) {
+    const st = this._st(id);
+    const armed = this._armedReset === id;
+    const press = /button\./.test(id);
+    const data = row.confirm === true ? `data-action="hpconfirm" data-value="${caEsc(id)}"` : press ? `data-press="${caEsc(id)}"` : `data-toggle="${caEsc(id)}"`;
+    const on = !press && st.state === "on";
+    return `<button class="toggle${on || armed ? " on" : ""}" ${data}${press ? "" : ` aria-pressed="${on}"`} title="${caEsc(label)}"><ha-icon icon="${caEsc(row.icon || st.attributes.icon || icon)}"></ha-icon>${caEsc(armed ? this._t("filter_reset_confirm") : label)}</button>`;
+  }
+
+  _hpConfirm(id) {
+    const domain = id.split(".")[0];
+    this._confirmed(id, () => this._call(domain, domain.endsWith("button") ? "press" : "toggle", { entity_id: id }));
+  }
+
+  // A mode of an entity of a circuit or section, `value` being "<entity>|<mode>".
+  _hpSetMode(value) {
+    const i = value.indexOf("|");
+    const id = value.slice(0, i);
+    const mode = value.slice(i + 1);
+    const domain = id.split(".")[0];
+    if (domain === "climate") this._call(domain, "set_hvac_mode", { entity_id: id, hvac_mode: mode });
+    else if (domain === "water_heater") this._call(domain, "set_operation_mode", { entity_id: id, operation_mode: mode });
+    else this._call(domain, "select_option", { entity_id: id, option: mode });
+  }
+
   // A setpoint control: a dropdown for a coarse `number` (few steps) or a `select`, a − / + stepper otherwise —
   // replacing the sliders whose fills no longer lined up across rows (issue #76).
   _setpointControl(id, label) {
@@ -517,11 +706,13 @@ class ClimateAirHeatpumpCard extends CaClimateCard {
   _setpointStepper(id, label, icon = "mdi:thermometer") {
     const st = this._st(id);
     if (!st || caUnavailable(st)) return "";
-    const dhw = id.startsWith("water_heater.");
+    const dhw = caHpThermo(id);
     const a = st.attributes;
     const value = this._spValue(id, Number(dhw ? a.temperature : st.state));
     if (!Number.isFinite(value)) return this._numberControl(id, label, icon);
-    const unit = dhw ? this._unit() : a.unit_of_measurement || this._unit();
+    // A number of a section may have no unit at all (a level); the others are temperatures.
+    const plain = caHpSections(this._config).some((s) => s.rows.some((r) => r.entity === id));
+    const unit = dhw ? this._unit() : a.unit_of_measurement || (plain ? "" : this._unit());
     return this._stepper("setstep", value, label, null, { unit, dataValue: (dir) => `${id}|${dir}` });
   }
 
@@ -534,11 +725,11 @@ class ClimateAirHeatpumpCard extends CaClimateCard {
   _stepSetpoint(id, dir) {
     const st = this._st(id);
     if (!st || caUnavailable(st)) return;
-    const dhw = id.startsWith("water_heater.");
+    const dhw = caHpThermo(id);
     const a = st.attributes;
     const step = Number(dhw ? a.target_temp_step : a.step) || (this._unit() === "°F" ? 1 : 0.5);
-    const min = Number((dhw ? a.min_temp : a.min) ?? (dhw ? 30 : 7));
-    const max = Number((dhw ? a.max_temp : a.max) ?? (dhw ? 65 : 35));
+    const min = Number((dhw ? a.min_temp : a.min) ?? (id.startsWith("water_heater.") ? 30 : 7));
+    const max = Number((dhw ? a.max_temp : a.max) ?? (id.startsWith("water_heater.") ? 65 : 35));
     const cur = this._spValue(id, Number(dhw ? a.temperature : st.state));
     if (!Number.isFinite(cur)) return;
     const val = +Math.min(max, Math.max(min, Math.round((cur + dir * step) / step) * step)).toFixed(2);
@@ -552,9 +743,10 @@ class ClimateAirHeatpumpCard extends CaClimateCard {
   async _sendSetpoint(id) {
     const p = this._sp?.[id];
     if (!p) return;
-    const ok = id.startsWith("water_heater.")
-      ? await this._call("water_heater", "set_temperature", { entity_id: id, temperature: p.val })
-      : await this._call("number", "set_value", { entity_id: id, value: p.val });
+    const domain = id.split(".")[0];
+    const ok = caHpThermo(id)
+      ? await this._call(domain, "set_temperature", { entity_id: id, temperature: p.val })
+      : await this._call(domain, "set_value", { entity_id: id, value: p.val });
     // Tapped again meanwhile: a newer value is the one waiting.
     if (this._sp?.[id] !== p) return;
     if (!ok) this._clearSetpoint(id);
@@ -576,14 +768,14 @@ class ClimateAirHeatpumpCard extends CaClimateCard {
       if (!p.sent) continue;
       const st = this._st(id);
       if (!st) continue;
-      const cur = id.startsWith("water_heater.") ? Number(st.attributes?.temperature) : Number(st.state);
+      const cur = caHpThermo(id) ? Number(st.attributes?.temperature) : Number(st.state);
       if (Number.isFinite(cur) && Math.abs(cur - p.val) < 1e-6) this._clearSetpoint(id);
     }
   }
 
   // The tapped setpoints join the redraw signature, so an optimistic tap redraws the card (CaCard._update).
   _extraSig() {
-    return this._sp ? Object.entries(this._sp).flatMap(([id, p]) => [id, p.val]) : [];
+    return [this._hpOpen, ...(this._sp ? Object.entries(this._sp).flatMap(([id, p]) => [id, p.val]) : [])];
   }
 
   _update() {
@@ -603,7 +795,13 @@ class ClimateAirHeatpumpCard extends CaClimateCard {
 
   _action(action, value) {
     const id = this._r.id;
-    if (action === "setstep") {
+    if (action === "hpfold") {
+      const open = this._hpOpen?.[value] ?? caHpSections(this._config).find((s) => s.key === value)?.open;
+      this._hpOpen = { ...this._hpOpen, [value]: !open };
+      this._update();
+    } else if (action === "hpconfirm") this._hpConfirm(value);
+    else if (action === "hpmodeof") this._hpSetMode(value);
+    else if (action === "setstep") {
       const i = value.lastIndexOf("|");
       this._stepSetpoint(value.slice(0, i), Number(value.slice(i + 1)));
     } else if (action === "hpmode") this._call("select", "select_option", { entity_id: id, option: value });
