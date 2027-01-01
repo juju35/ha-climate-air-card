@@ -205,7 +205,7 @@ const caHpSections = (config) => {
   const circuits = caHpList(config.circuits).map((c, i) => ({ key: `c${i}`, name: c.name, text: "hp_circuit", n: i + 1, icon: c.icon || "mdi:heating-coil", open: c.open === true, circuit: c, rows: rows(c.entities) }));
   const sections = caHpList(config.sections).map((s, i) => {
     const [text, icon] = CA_HP_SECTIONS[s.type] || ["options", "mdi:tune-variant"];
-    return { key: `s${i}`, name: s.name, text, icon: s.icon || icon, open: s.open === true, circuit: null, rows: rows(s.entities) };
+    return { key: `s${i}`, name: s.name, text, icon: s.icon || icon, open: s.open === true, circuit: null, dhw: s.type === "hot_water", rows: rows(s.entities) };
   });
   return [...circuits, ...sections];
 };
@@ -222,7 +222,7 @@ class ClimateAirHeatpumpCard extends CaClimateCard {
 
   _roles() {
     return [
-      "indoor_temp", "outdoor_temp", "dhw", "tank_temp", "valve", "setpoint", "backup", "defrost", "power", "compressor", "dhw_pct", "dhw_volume", "faults",
+      "indoor_temp", "outdoor_temp", "dhw", "tank_temp", "valve", "setpoint", "backup", "defrost", "power", "compressor", "dhw_pct", "dhw_volume", "faults", "status",
       // Measured-but-not-controlled pumps (ground / water source over Modbus meters): the monitoring roles.
       "heat_power", "cop", "cop_today", "scop", "flow_temp", "return_temp", "flow_rate", "energy", "heat_energy",
     ];
@@ -243,6 +243,13 @@ class ClimateAirHeatpumpCard extends CaClimateCard {
   // discovered `outdoor_temp` role.
   _outdoorId() {
     return this._config.outdoor_temp || this._r?.ent?.outdoor_temp;
+  }
+
+  // What the pump says it does (`status`, an activity sensor: *Hot water*, *Defrosting*…), in place of what the card
+  // works out; nothing while it says that it does nothing.
+  _activity() {
+    const id = this._r.ent.status;
+    return this._avail(id) && !/^(none|off|idle|standby|0)?$/i.test(String(this._val(id)).trim()) ? this._fmtState(id) : "";
   }
 
   // The running threshold (watts) of a metered pump, for caHeatPumpState and the COP auto-compute.
@@ -354,7 +361,7 @@ class ClimateAirHeatpumpCard extends CaClimateCard {
       phase: hp.phase,
       defrost: hp.defrost,
       color: hp.color,
-      statusText: this._t(hp.statusKey),
+      statusText: this._activity() || this._t(hp.statusKey),
       // The source side of the illustration (air outdoor unit, geothermal loop, well).
       source: src.source,
       groundType: src.groundType,
@@ -526,7 +533,19 @@ class ClimateAirHeatpumpCard extends CaClimateCard {
   _dhwSection() {
     const id = this._r.ent.dhw;
     const st = this._st(id);
-    if (!st || caUnavailable(st)) return "";
+    // A hot water section of the options takes it in: never two of them (#191).
+    if (!st || caUnavailable(st) || this._hpTakesDhw()) return "";
+    return this._section(this._t("dhw_target"), this._dhwControls(id), "mdi:water-boiler");
+  }
+
+  // The first `hot_water` section that shows something, when the tank has controls of its own to put there.
+  _hpTakesDhw() {
+    if (!this._hpSettable() || this._metered() || !this._avail(this._r.ent.dhw)) return null;
+    return caHpSections(this._config).find((s) => s.dhw && s.rows.some((r) => this._st(r.entity))) || null;
+  }
+
+  _dhwControls(id) {
+    const st = this._st(id);
     const a = st.attributes;
     let body = "";
     if (a.temperature != null) body += this._setpointStepper(id, this._t("target"), "mdi:thermometer-water");
@@ -534,7 +553,7 @@ class ClimateAirHeatpumpCard extends CaClimateCard {
     if (ops.length > 1) {
       body += this._segments("dhwop", ops, a.operation_mode ?? st.state, (o) => this._fmtState(id, o), null);
     }
-    return this._section(this._t("dhw_target"), body, "mdi:water-boiler");
+    return body;
   }
 
   // ── Circuits and sections ──
@@ -545,7 +564,14 @@ class ClimateAirHeatpumpCard extends CaClimateCard {
 
   // One of them: folded, its name and its main figures; unfolded, its controls. Nothing when none of its entities exists.
   _hpSection(s) {
-    const body = s.circuit ? this._hpCircuit(s) : this._hpRows(s.rows);
+    const dhw = s.dhw && this._hpTakesDhw()?.key === s.key ? this._r.ent.dhw : "";
+    const body = s.circuit ? this._hpCircuit(s) : this._hpRows(dhw ? s.rows.filter((r) => r.entity !== dhw) : s.rows);
+    // The tank found on the device, with the entities of the options.
+    if (dhw) {
+      const own = this._hpRows([{ entity: dhw }]);
+      body.html = this._dhwControls(dhw) + body.html;
+      body.sum = [...own.sum, ...body.sum];
+    }
     if (!body.html) return "";
     const open = this._hpOpen?.[s.key] ?? s.open;
     const name = s.name || `${this._t(s.text)}${s.n ? ` ${s.n}` : ""}`;

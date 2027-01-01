@@ -672,6 +672,11 @@ For a heat pump with several heating circuits, whatever its brand: a line per ci
 ```yaml
 type: custom:climate-air-heatpump-card
 entity: climate.thermostat_hc1
+entities:                                  # the pump's own readings go here
+  status: sensor.boiler_hpactivity         # the status pill
+  cop: sensor.boiler_cop
+  heat_power: sensor.boiler_hppower
+  energy: sensor.heat_pump_energy
 circuits:
   - name: Floor heating
     climate: climate.thermostat_hc2        # target and modes
@@ -721,7 +726,7 @@ sections:
 | `name`, `icon`, `open` | Yours instead, or for a section of another kind |
 | `entities` | Entity IDs, or `{ entity, name, icon, confirm }`. Each is drawn by what it is: a target with − / + (`number`, `climate`, `water_heater`), a dropdown or buttons (`select`), a button (`switch`, `light`, `fan`, `button`; `confirm: true` asks for a second tap), a reading (`sensor`, `binary_sensor`). `input_*` helpers work too |
 
-A section without any existing entity is not shown. With `read_only` or `show_controls: false`, everything is a reading.
+When the device has a hot water tank (`water_heater`), its target and modes join your `hot_water` section: there is a single *Hot water*. A section without any existing entity is not shown. With `read_only` or `show_controls: false`, everything is a reading.
 
 ### Humidifier
 
@@ -819,7 +824,7 @@ The cards find the other entities of the device by their registry translation ke
 | `gas` | `sensor` | Purifier | Gas pollution level (Philips), also set by `gas_entity` |
 | `aqi` | `sensor` | Purifier | Air quality index, when there is no PM2.5 sensor. A value of 5 or less is read on the HomeKit 1–5 scale, above that as a US AQI |
 | `filter` / `filter_hours` | `sensor` | Purifier, air conditioner | Filter life (%) and hours of use. A `filter` sensor in hours or days (LG's *Filter remaining*) shows the time left, *714 h left*, without the `filter_warning` threshold: the alert comes once nothing is left. Dyson's HEPA (or combined) filter is used, not its carbon one |
-| `status` | `sensor` | Purifier | State shown while on (*Purifying*, *Idle*…) |
+| `status` | `sensor` | Purifier, heat pump | State shown while on (*Purifying*, *Idle*…). Heat pump: what it says it does, shown in the status pill in place of what the card works out, unless it says it does nothing (*none*, *off*, *idle*) |
 | `mode` | `select` | Purifier | Mode buttons, when the fan entity has no presets |
 | `favorite` | `number` | Purifier | Favorite level |
 | `temperature` / `humidity` | `sensor` | Purifier, fan, air conditioner (humidity) | Measurement chips |

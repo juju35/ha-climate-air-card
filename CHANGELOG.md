@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Features
+- **Heat pump: `entities.status`**: a sensor that says what the pump does, like EMS-ESP's activity, gives the words of the status pill (#191).
+- **Heat pump: a single *Hot water***: the tank found on the device joins the `hot_water` section of the options, instead of a second section with the same name (#191).
+
 ## 2.44.0 - 2027-01-01
 
 ### Features
