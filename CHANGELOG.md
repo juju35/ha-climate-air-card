@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.41.0 - 2027-01-01
 
 ### Features
 - **Heat pump**: `circuits` and `sections` (YAML) add foldable lines under the card: each heating circuit (target, modes, flow, return, ΔT, pump, mixer), then cooling, hot water, circulation, backup heater, system or a section of your own, with the entities, names and icons you choose (#185).
