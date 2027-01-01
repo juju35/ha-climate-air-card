@@ -158,6 +158,7 @@ export default {
     ed_name_helper: "Hagyja üresen az eszköz nevének használatához",
     ed_icon: "Ikon",
     ed_icon_helper: "Az illusztráció helyett jelenik meg",
+    ed_animations: "Animációk",
     ed_illustration: "Illusztráció",
     ed_illustration_helper: "Automatikus: az eszköz modellje és neve alapján",
     ill_auto: "Automatikus",

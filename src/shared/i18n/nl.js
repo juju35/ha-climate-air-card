@@ -158,6 +158,7 @@ export default {
     ed_name_helper: "Leeg laten om de apparaatnaam te gebruiken",
     ed_icon: "Pictogram",
     ed_icon_helper: "Vervangt de illustratie",
+    ed_animations: "Animaties",
     ed_illustration: "Illustratie",
     ed_illustration_helper: "Automatisch: gekozen op basis van het model en de naam van het apparaat",
     ill_auto: "Automatisch",

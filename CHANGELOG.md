@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.43.0 - 2027-01-01
+
+### Features
+- **`animations: false`**: stops everything that moves in one card, its animations and its transitions, and keeps its states and its buttons. In YAML and in the visual editor, for every card. Nothing changes without it, and the reduced motion setting of the system still stops them everywhere.
+
 ## 2.42.0 - 2027-01-01
 
 ### Features

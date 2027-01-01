@@ -158,6 +158,7 @@ export default {
     ed_name_helper: "Lämna tomt för att använda enhetens namn",
     ed_icon: "Ikon",
     ed_icon_helper: "Ersätter illustrationen",
+    ed_animations: "Animationer",
     ed_illustration: "Illustration",
     ed_illustration_helper: "Automatisk: väljs utifrån enhetens modell och namn",
     ill_auto: "Automatisk",

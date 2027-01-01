@@ -158,6 +158,7 @@ export default {
     ed_name_helper: "Lăsați gol pentru a folosi numele dispozitivului",
     ed_icon: "Pictogramă",
     ed_icon_helper: "Înlocuiește ilustrația",
+    ed_animations: "Animații",
     ed_illustration: "Ilustrație",
     ed_illustration_helper: "Automat: aleasă după modelul și numele dispozitivului",
     ill_auto: "Automat",

@@ -158,6 +158,7 @@ export default {
     ed_name_helper: "Leave empty to use the device name",
     ed_icon: "Icon",
     ed_icon_helper: "Replaces the illustration",
+    ed_animations: "Animations",
     ed_illustration: "Illustration",
     ed_illustration_helper: "Automatic: picked from the device model and name",
     ill_auto: "Automatic",

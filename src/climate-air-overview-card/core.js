@@ -658,7 +658,7 @@ export class ClimateAirOverviewCard extends CaOverviewControls {
     this._open = this._open === id ? null : id;
     this._render();
     // Once drawn: <ha-card> has no height before.
-    if (this._open) globalThis.requestAnimationFrame?.(() => this._panel?.getBoundingClientRect?.().bottom > window.innerHeight && this._panel.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+    if (this._open) globalThis.requestAnimationFrame?.(() => this._panel?.getBoundingClientRect?.().bottom > window.innerHeight && this._panel.scrollIntoView({ block: "nearest", behavior: this._config.animations === false ? "auto" : "smooth" }));
   }
 
   // Where the open device's card goes: under the row of its tile, in its group when it has the whole width, else under
@@ -705,6 +705,7 @@ export class ClimateAirOverviewCard extends CaOverviewControls {
       ...(this._readOnly(item.id) ? { read_only: true } : {}),
       // Without a picture, its header stays the classic one too; nor twice the same one for a single device
       ...(this._config.illustration === false || this._alone ? { illustration: false, ...(item.variant && { picture: item.variant }) } : item.variant ? { illustration: item.variant } : {}),
+      ...(this._config.animations === false ? { animations: false } : {}),
       ...(this._config.language ? { language: this._config.language } : {}),
     });
     el.hass = this._hass;

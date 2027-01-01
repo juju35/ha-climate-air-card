@@ -158,6 +158,7 @@ export default {
     ed_name_helper: "Lad feltet stå tomt for at bruge enhedens navn",
     ed_icon: "Ikon",
     ed_icon_helper: "Erstatter illustrationen",
+    ed_animations: "Animationer",
     ed_illustration: "Illustration",
     ed_illustration_helper: "Automatisk: valgt ud fra enhedens model og navn",
     ill_auto: "Automatisk",

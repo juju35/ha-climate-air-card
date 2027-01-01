@@ -36,6 +36,7 @@ export class CaCardEditor extends HTMLElement {
       show_subtitle: true,
       show_controls: true,
       read_only: false,
+      animations: true,
       show_sensors: true,
       ...(this.constructor.kind === "fan" && caIsPlug(this._config?.entity)
         ? { show_power: true, show_inactive_borders: true, show_standby_speed: false, show_oscillation_state: false, lock_standby: false }
@@ -91,6 +92,7 @@ export class CaCardEditor extends HTMLElement {
         schema: [
           { name: "show_title", selector: { boolean: {} } },
           { name: "show_subtitle", selector: { boolean: {} } },
+          { name: "animations", selector: { boolean: {} } },
           { name: "show_controls", selector: { boolean: {} } },
           { name: "read_only", selector: { boolean: {} } },
           { name: "show_sensors", selector: { boolean: {} } },
