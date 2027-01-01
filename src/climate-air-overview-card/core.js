@@ -478,9 +478,15 @@ export class ClimateAirOverviewCard extends CaOverviewControls {
     if (!this._pointer) caRestoreFocus(this.shadowRoot, focus);
   }
 
+  // `read_only`, for the whole card or for this device in `devices` (or `entities`): its card, unfolded, has no control
+  // either.
+  _readOnly(id) {
+    return !!(this._devices.find((d) => d.entity === id)?.read_only ?? this._config.read_only);
+  }
+
   // The on / off button of a device. A heat pump driven by a select has no on / off service: its card does it.
   _power(x, cls) {
-    if (x.na || x.id.startsWith("select.")) return "";
+    if (x.na || x.id.startsWith("select.") || this._readOnly(x.id)) return "";
     const label = caEsc(`${this._t("toggle")} ${x.name}`);
     return `<button class="${cls}${x.on ? " on" : ""}" data-toggle="${caEsc(x.id)}" title="${label}" aria-label="${label}" aria-pressed="${x.on}"><ha-icon icon="mdi:power"></ha-icon></button>`;
   }
@@ -627,7 +633,7 @@ export class ClimateAirOverviewCard extends CaOverviewControls {
 
   _toggleDevice(id) {
     const st = this._hass.states[id];
-    if (!st) return;
+    if (!st || this._readOnly(id)) return;
     const domain = id.split(".")[0];
     // A fan on a smart plug with its own IR power key: the same as its card's power button (caPlugPowerCalls).
     const o = this._devices.find((d) => d.entity === id);
@@ -696,6 +702,7 @@ export class ClimateAirOverviewCard extends CaOverviewControls {
       ...Object.fromEntries(CA_PLUG_KEYS.filter((k) => o[k] != null).map((k) => [k, o[k]])),
       ...(item.kind === "humidifier" && o.humidity_entity ? { entities: { humidity: o.humidity_entity } } : {}),
       ...(o.name ? { name: o.name } : {}),
+      ...(this._readOnly(item.id) ? { read_only: true } : {}),
       // Without a picture, its header stays the classic one too; nor twice the same one for a single device
       ...(this._config.illustration === false || this._alone ? { illustration: false, ...(item.variant && { picture: item.variant }) } : item.variant ? { illustration: item.variant } : {}),
       ...(this._config.language ? { language: this._config.language } : {}),

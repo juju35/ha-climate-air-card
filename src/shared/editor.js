@@ -35,6 +35,7 @@ export class CaCardEditor extends HTMLElement {
       show_title: true,
       show_subtitle: true,
       show_controls: true,
+      read_only: false,
       show_sensors: true,
       // The fan and heat pump cards show no filter alert: no toggle for them.
       ...(CA_NO_FILTER.includes(this.constructor.kind) ? {} : { show_alerts: true, show_filter: true, filter_warning: CA_FILTER_WARNING }),
@@ -48,7 +49,7 @@ export class CaCardEditor extends HTMLElement {
   }
 
   _helpers() {
-    return ["entity", "name", "icon", "illustration", "zoom", "language", "entities", "source", "circulation_threshold", "power_threshold", "power_entity", "power_max_age", "compressor_threshold", "outdoor_temp", "temperature_entity", "gas_entity"];
+    return ["entity", "name", "icon", "illustration", "zoom", "read_only", "language", "entities", "source", "circulation_threshold", "power_threshold", "power_entity", "power_max_age", "compressor_threshold", "outdoor_temp", "temperature_entity", "gas_entity"];
   }
 
   _schema() {
@@ -88,6 +89,7 @@ export class CaCardEditor extends HTMLElement {
           { name: "show_title", selector: { boolean: {} } },
           { name: "show_subtitle", selector: { boolean: {} } },
           { name: "show_controls", selector: { boolean: {} } },
+          { name: "read_only", selector: { boolean: {} } },
           { name: "show_sensors", selector: { boolean: {} } },
           ...(CA_NO_FILTER.includes(kind) ? [] : [{ name: "show_alerts", selector: { boolean: {} } }, { name: "show_filter", selector: { boolean: {} } }]),
           ...(kind === "humidifier" ? [{ name: "timers_by_state", selector: { boolean: {} } }] : []),

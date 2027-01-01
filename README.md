@@ -34,6 +34,7 @@
   <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/cozytouch.png" alt="Atlantic Cozytouch" width="64">&nbsp;&nbsp;
   <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/panasonic.png" alt="Panasonic Aquarea" width="64">&nbsp;&nbsp;
   <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/hitachi_yutaki.png" alt="Hitachi Yutaki" width="64">&nbsp;&nbsp;
+  <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/ems_esp.png" alt="EMS-ESP" width="64">&nbsp;&nbsp;
   <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/esphome.png" alt="ESPHome (TOUG)" width="64">&nbsp;&nbsp;
   <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/comfoconnect.png" alt="Zehnder ComfoConnect" width="64">&nbsp;&nbsp;
   <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/duco.png" alt="Duco" width="64">&nbsp;&nbsp;
@@ -185,6 +186,7 @@ On narrow cards (6 columns of a Sections view), the status pill moves under the 
 - Multi-zone: a *Zones* section with a row per room — its current temperature and its setpoint as − / + steppers — when the device exposes a thermostat `number` and a temperature `sensor` per room (Aldes T.One: a motorised vent and an independent setpoint per room, 22 °C in one and 19 in another); the single setpoint gives way to the rooms. A room pairs its temperature sensor with its setpoint by room, even when the two entities do not share an object id (`number.t_one_thermostat_sejour` with `sensor.t_one_temperature_sejour`); the pairing is one-to-one, so a sensor never shows on two rooms and a probe with no setpoint of its own (a second vent on another room's thermostat) is never shown. `exclude` leaves an entity off the card — a room setpoint (a stray test `number`, or a second motorised vent driven by the same thermostat) or a device `switch` among the options (a test toggle). `zone_temps` maps a setpoint to its temperature sensor by hand when their names and ids give the pairing nothing to match on
 - A *Hot water* section when the device has a `water_heater`: its target as − / + steppers and its operation modes. When the tank is reported as sensors instead (TOUG), its temperature, fill percentage and remaining volume sit under the temperatures, and the fill drives the illustration's level
 - What it does in the status pill: *Heating*, *Cooling*, *Hot water* (the three-way valve sends the heat to the tank), *Idle*, *Defrosting*; a fault chip when the pump reports one, *Defrosting* and *Backup heater* chips, outdoor temperature and power draw chips
+- **Heating circuits and sections** (`circuits`, `sections`, YAML only): under the card, a line per heating circuit and per section of your choice (cooling, hot water, circulation, backup heater, system…) with its main figures, unfolded on a tap to its controls ([example](#heat-pump-circuits-and-sections)). Every name and icon is yours
 - Animated illustration: the outdoor unit's fan spins behind its grille while the compressor runs, the water flows in the pipes to the tank, warm air rises above the unit when heating and snowflakes when cooling, heat rises above the tank while it heats the hot water and frost covers the unit while it defrosts; the tank's level follows its temperature and its display shows it
 
 | Heating | Hot water | Defrosting |
@@ -292,6 +294,7 @@ The cards work with **any integration** that provides air purifiers and fans as 
 | <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/vicare.png" alt="" width="16"> [Viessmann ViCare](https://www.home-assistant.io/integrations/vicare/) (built in) | Vitocal heat pumps, including the ground-source Vitocal 2xx-G: heating circuits and hot water tank on the heat pump card |
 | <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/myuplink.png" alt="" width="16"> [myUplink](https://www.home-assistant.io/integrations/myuplink/) (built in) | NIBE heat pumps: always on the heat pump card |
 | <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/panasonic.png" alt="" width="16"> [Panasonic Aquarea Smart Cloud](https://github.com/cjaliaga/home-assistant-aquarea) (Marketplace) | Aquarea heat pumps: always on the heat pump card, with their zones and hot water tank |
+| <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/ems_esp.png" alt="" width="16"> [EMS-ESP](https://emsesp.org) (MQTT) | Bosch, Buderus, Nefit… heat pumps: heating circuits, hot water, circulation and backup heater, in [`circuits` and `sections`](#heat-pump-circuits-and-sections) |
 | <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/cozytouch.png" alt="" width="16"> [Atlantic Cozytouch](https://www.home-assistant.io/integrations/cozytouch/) (built in, Overkiz) and <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/cozytouch.png" alt="" width="16"> [Cozytouch](https://github.com/gduteil/cozytouch) (Marketplace) | Alfea and other Atlantic heat pumps: recognised by their hot water tank or their name |
 | <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/hitachi_yutaki.png" alt="" width="16"> [Hitachi Yutaki](https://github.com/alepee/hass-hitachi_yutaki) (Marketplace, Modbus) | Yutaki heat pumps: always on the heat pump card, with the hot water tank, defrost and compressor |
 | <img src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/images/modbus.png" alt="" width="16"> [Modbus](https://www.home-assistant.io/integrations/modbus/) (built in) and other meter integrations | Ground- and water-source heat pumps measured but not controlled (Stiebel Eltron WPF / WPC, NIBE F1x55, Vaillant flexoTHERM, or any unit read through an electrical meter and a heat meter): point `entity` at the power sensor, pick `source: ground` or `water`, and map the heat output, COP, flow / return and energy sensors in `entities` |
@@ -359,6 +362,7 @@ The purifier, fan and air conditioner cards, and their mini cards, share these o
 | `room_type` | ❌ | — | The room behind the devices of the illustrated header. Not set: the usual one. A heat pump stays outdoors, whatever the room. `none`: a plain wall; or a room, with its walls, its floor and its furniture: `living`, `kitchen`, `dining`, `bedroom`, `kids`, `nursery`, `teen`, `guest`, `bathroom`, `toilets`, `hallway`, `entry`, `office`, `laundry`, `garage`, `workshop`, `cellar`, `attic`, `cinema`, `gym`, `games`, `loggia`, `veranda`, `terrace`, `garden`, `pool` |
 | `brand` | ❌ | Auto | YAML only: the logo on the header icon, guessed from the device's manufacturer, else its integration; a logo name (`xiaomi_home`, `xiaomi_miio`, `dyson_local`, `daikin_onecta`, `midea_ac_lan`, `homekit`, `vocolinc`, `rituals`, `matter`, `melcloud`, `vicare`, `myuplink`, `panasonic`, `cozytouch`, `hitachi_yutaki`, `esphome`, `bond`, `baf`, `modern_forms`) picks one, `none` removes it |
 | `show_controls` | ❌ | `true` | Show the controls (presets, speed, modes, options) and the power button; `false` makes the card read-only (no power button on the full card nor the mini card, whose chips and measurements still open their more-info) |
+| `read_only` | ❌ | `false` | Read-only card: no control, no power button, and nothing sent to Home Assistant whatever is pressed, the unfolded detail of a mini card included. Home Assistant's own details dialog, opened from a measurement, keeps its controls |
 | `show_sensors` | ❌ | `true` | Show the measurement chips (temperature, humidity, PM10, VOC, NO₂, gas, outdoor temperature, power) |
 | `timers_by_state` | ❌ | `true` | Humidifier / dehumidifier: show only the timer that applies — the off timer while running, the on timer while off (`false`: both) |
 | `speed_control` | ❌ | `slider` | Purifier and fan cards only: the speed as a `slider`, or `buttons` — one per speed for a fan with 2 to 10 speeds (from its `percentage_step`), else 25 / 50 / 75 / 100 %, the speed it runs at lit (as Home Assistant 2026.12's fan speed feature) |
@@ -421,13 +425,14 @@ devices:
 | `fold` | ❌ | — | Folds the card on its header, with the button of the mini cards: `true` folded, `false` unfolded, `auto` unfolded when a device is on, or something is wrong. A single device then has the header of a list. Not set, nothing folds. **YAML only** |
 | `zoom` | ❌ | `true` | Only the devices on or needing attention show, and a detail button shows them all; `false`: every device, always |
 | `show_all` | ❌ | `false` | Every device shows at first, and the detail button keeps only the ones on or needing attention (a click elsewhere brings every device back). In the visual editor: **Show every device** |
-| `show_controls` | ❌ | `true` | The mode, the target and the bar on each tile; `false`: its state and its on / off button only |
+| `show_controls` | ❌ | `true` | The mode, the target and the bar on each tile; `false`: its state and its on / off button only (`read_only` removes that one too) |
+| `read_only` | ❌ | `false` | Read-only overview: no control and no on / off button on the tiles nor on the unfolded card of a device. For some devices only, set it on them in `devices` (`read_only: false` there keeps a device under control in a read-only overview) |
 | `show_alerts` | ❌ | `true` | Filter alerts on the purifier and air conditioner tiles (a device needing attention shows even when off, with `zoom`); `false`: none |
 | `filter_warning` | ❌ | `20` | Filter life (%) at or below which a tile shows *Replace the filter soon* (orange); at 10 % or below, *Replace the filter* (red) |
 | `entities` | ❌ | Every device | YAML only: these devices alone, in this order, for the card of one room: entity IDs, or objects with `entity` and the options of `devices` (`name`, `type`, `illustration`…) |
 | `exclude` | ❌ | — | Devices left out |
 | `include` | ❌ | — | `climate` or `fan` entities the card would not pick on its own (a hidden entity), or the `switch` / `input_boolean` / `light` of a fan on a smart plug (a fan); a heat-only thermostat stays out unless `devices` gives it a `type` |
-| `devices` | ❌ | — | Per-device overrides: `{entity, name, icon, illustration, type, temperature_entity, humidity_entity}`, with `type` one of `heatpump`, `aircon`, `purifier`, `humidifier`, `fan` (they win over `icons` and `illustrations`); `temperature_entity` shows a room sensor instead of an air conditioner's or heat pump's own temperature; `humidity_entity` gives a humidifier, dehumidifier or diffuser the room's humidity from a sensor (a plain unit on a smart plug has none), on its tile and its unfolded card. A fan on a smart plug (`type: fan`) also takes the options of its card — `power_entity`, `power_threshold`, `power_max_age`, `power_speeds`, `ir`, `oscillate_entity`, `mode_entity`, `power_off` (`ir`, the default, or `plug`) — for its tile (*Standby · 0.8 W*, *On · ≈ 2/3 · 26 W*, *Unknown*, *Plug on*) and its unfolded card |
+| `devices` | ❌ | — | Per-device overrides: `{entity, name, icon, illustration, type, temperature_entity, humidity_entity, read_only}`, with `type` one of `heatpump`, `aircon`, `purifier`, `humidifier`, `fan` (they win over `icons` and `illustrations`); `temperature_entity` shows a room sensor instead of an air conditioner's or heat pump's own temperature; `humidity_entity` gives a humidifier, dehumidifier or diffuser the room's humidity from a sensor (a plain unit on a smart plug has none), on its tile and its unfolded card. A fan on a smart plug (`type: fan`) also takes the options of its card — `power_entity`, `power_threshold`, `power_max_age`, `power_speeds`, `ir`, `oscillate_entity`, `mode_entity`, `power_off` (`ir`, the default, or `plug`) — for its tile (*Standby · 0.8 W*, *On · ≈ 2/3 · 26 W*, *Unknown*, *Plug on*) and its unfolded card |
 
 ### Air purifier
 
@@ -460,7 +465,19 @@ A monitoring dashboard can show the fan read-only, with no power button:
 ```yaml
 type: custom:climate-air-fan-mini-card
 entity: switch.greenhouse_fan_plug
-show_controls: false
+read_only: true
+```
+
+In an overview, the fans that automations drive can be read-only beside the ones you switch yourself:
+
+```yaml
+type: custom:climate-air-overview-card
+include:
+  - switch.greenhouse_fan_plug
+devices:
+  - entity: switch.greenhouse_fan_plug
+    type: fan
+    read_only: true
 ```
 
 Its remote's keys, sent by an IR blaster, go in an `ir:` block. With a **Broadlink** (commands learnt with `remote.learn_command`):
@@ -611,7 +628,67 @@ entities:                            # monitoring roles (YAML only)
 | `circulation_threshold` | ❌ | — | Metered pump: power in W above which the heating circulation pump runs (floor heating, radiators). Between it and `power_threshold` the card shows *Circulation* with the heating pipes flowing, the heat pump itself off (no COP); the circulation keeps flowing in every stage above it. Without it, below `power_threshold` is *Off* |
 | `outdoor_temp` | ❌ | Discovered | A `sensor` or `weather` entity for the outdoor temperature chip |
 | `exclude` | ❌ | — | Multi-zone: room setpoints or device switches left off the card |
+| `circuits` | ❌ | — | YAML only: the heating circuits, a line each (see [Circuits and sections](#heat-pump-circuits-and-sections)) |
+| `sections` | ❌ | — | YAML only: more lines, each a list of entities (same place) |
 | `zone_temps` | ❌ | — | YAML only: `{ setpoint number: temperature sensor }`, pairs a room's setpoint with its sensor by hand |
+
+#### Heat pump: circuits and sections
+
+For a heat pump with several heating circuits, whatever its brand: a line per circuit and per section, folded to its main figures. The example is a heat pump read by [EMS-ESP](https://emsesp.org); take the entity IDs of your own.
+
+```yaml
+type: custom:climate-air-heatpump-card
+entity: climate.thermostat_hc1
+circuits:
+  - name: Floor heating
+    climate: climate.thermostat_hc2        # target and modes
+    flow: sensor.floor_flow
+    return: sensor.floor_return
+    pump: switch.floor_pump
+    mixer: sensor.floor_mixer
+    open: true                             # unfolded at first
+  - name: Radiators
+    icon: mdi:radiator
+    climate: climate.thermostat_hc1
+    flow: sensor.radiator_flow
+    return: sensor.radiator_return
+sections:
+  - type: cooling
+    entities:
+      - switch.cooling_allowed
+      - number.cooling_target
+      - entity: number.cooling_setback_solar
+        name: Setback with solar
+  - type: hot_water
+    entities:
+      - sensor.hot_water_tank
+      - select.hot_water_program
+      - entity: switch.hot_water_disinfection
+        name: Disinfection (70 °C)
+        icon: mdi:fire
+        confirm: true                      # a second tap is asked
+  - type: system
+    entities: [sensor.outdoor_temperature, sensor.system_pressure]
+```
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/screenshots/heatpump-sections-dark.png"><img alt="Heat pump with its heating circuits and sections" src="https://raw.githubusercontent.com/juju35/ha-climate-air-card/main/screenshots/heatpump-sections.png" width="400"></picture>
+
+| Of a circuit | Description |
+|---|---|
+| `name`, `icon`, `open` | Its name (else *Heating circuit 1*…), its icon, and `true` to show it unfolded at first |
+| `climate` | Its `climate` entity: target temperature and modes |
+| `target`, `mode` | Without a climate entity: a `number` or `input_number`, and a `select` or `input_select` |
+| `flow`, `return`, `delta_t` | Water temperatures; the difference is computed when `delta_t` is left out |
+| `pump`, `mixer` | The state of its pump, the position of its mixing valve |
+| `entities` | More entities, as in a section |
+
+| Of a section | Description |
+|---|---|
+| `type` | `cooling`, `hot_water`, `circulation`, `backup_heater` or `system`: its name and icon, in your language |
+| `name`, `icon`, `open` | Yours instead, or for a section of another kind |
+| `entities` | Entity IDs, or `{ entity, name, icon, confirm }`. Each is drawn by what it is: a target with − / + (`number`, `climate`, `water_heater`), a dropdown or buttons (`select`), a button (`switch`, `light`, `fan`, `button`; `confirm: true` asks for a second tap), a reading (`sensor`, `binary_sensor`). `input_*` helpers work too |
+
+A section without any existing entity is not shown. With `read_only` or `show_controls: false`, everything is a reading.
 
 ### Humidifier
 

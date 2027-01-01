@@ -34,6 +34,74 @@ await shoot({
   setup: (s, lang) => ({ hass: mockHass(lang, s.changes), config: { entity, ...s.config } }),
 });
 
+// Heating circuits and sections (issue #185), as EMS-ESP gives them for a Bosch or Buderus heat pump.
+const sectionsHass = (lang) => {
+  const hass = mockHass(lang);
+  const add = (id, state, friendly_name, attributes = {}) => {
+    hass.states[id] = { entity_id: id, state: String(state), attributes: { friendly_name, ...attributes }, last_changed: "" };
+    hass.entities[id] = { entity_id: id, platform: "mqtt" };
+  };
+  const temp = { device_class: "temperature", unit_of_measurement: "°C" };
+  const modes = { hvac_modes: ["auto", "heat", "cool"], min_temp: 10, max_temp: 30, target_temp_step: 0.5 };
+  add("climate.hc1", "heat", "HC1", { ...modes, temperature: 20 });
+  add("climate.hc2", "heat", "HC2", { ...modes, temperature: 21 });
+  add("sensor.hc1_flow", 38.2, "HC1 flow", temp);
+  add("sensor.hc1_return", 33.1, "HC1 return", temp);
+  add("sensor.hc2_flow", 31.4, "HC2 flow", temp);
+  add("sensor.hc2_return", 26.9, "HC2 return", temp);
+  add("switch.hc2_pump", "on", "HC2 pump");
+  add("sensor.hc2_mixer", 62, "HC2 mixer", { unit_of_measurement: "%" });
+  add("switch.hc2_cooling", "off", "Cooling allowed");
+  add("number.hc2_cooltemp", 24, "Cooling target", { ...temp, min: 18, max: 30, step: 0.5 });
+  add("select.dhw_mode", "Comfort", "Program", { options: ["Off", "Eco", "Comfort", "Auto"] });
+  add("sensor.dhw_tank", 48, "Tank", temp);
+  add("number.dhw_target", 52, "Target", { ...temp, min: 30, max: 70, step: 1 });
+  add("binary_sensor.dhw_active", "on", "Heating");
+  add("switch.dhw_summer", "off", "Summer mode");
+  add("switch.dhw_disinfection", "off", "Disinfection");
+  add("switch.dhw_pv", "on", "PV boost");
+  add("switch.circulation", "on", "Circulation pump");
+  add("input_select.circulation_mode", "Auto", "Mode", { options: ["Off", "Auto", "Always"] });
+  add("sensor.aux_level", 0, "Output", { unit_of_measurement: "%" });
+  add("sensor.aux_energy", 14, "Energy", { unit_of_measurement: "kWh" });
+  add("number.power_limit", 80, "Power limit", { unit_of_measurement: "%", min: 0, max: 100, step: 5 });
+  add("sensor.outdoor", 4, "Outdoor", temp);
+  add("sensor.pressure", 1.8, "Pressure", { unit_of_measurement: "bar" });
+  return hass;
+};
+const sections = {
+  circuits: [
+    { name: "Floor heating", climate: "climate.hc2", flow: "sensor.hc2_flow", return: "sensor.hc2_return", pump: "switch.hc2_pump", mixer: "sensor.hc2_mixer", open: true },
+    { name: "Radiators", icon: "mdi:radiator", climate: "climate.hc1", flow: "sensor.hc1_flow", return: "sensor.hc1_return" },
+  ],
+  sections: [
+    { type: "cooling", entities: ["switch.hc2_cooling", "number.hc2_cooltemp"] },
+    {
+      type: "hot_water",
+      open: true,
+      entities: [
+        { entity: "binary_sensor.dhw_active", name: "Heating" },
+        "sensor.dhw_tank",
+        "number.dhw_target",
+        "select.dhw_mode",
+        { entity: "switch.dhw_summer", icon: "mdi:weather-sunny" },
+        { entity: "switch.dhw_disinfection", icon: "mdi:fire", confirm: true },
+        { entity: "switch.dhw_pv", icon: "mdi:solar-power" },
+      ],
+    },
+    { type: "circulation", entities: ["switch.circulation", "input_select.circulation_mode"] },
+    { type: "backup_heater", entities: ["sensor.aux_level", "sensor.aux_energy"] },
+    { type: "system", entities: ["sensor.outdoor", "sensor.pressure", "number.power_limit"] },
+  ],
+};
+await shoot({
+  prefix: "heatpump",
+  tag: "climate-air-heatpump-card",
+  shots: pair("sections"),
+  icons: ["mdi:weather-sunny", "mdi:solar-power"],
+  setup: (_s, lang) => ({ hass: sectionsHass(lang), config: { entity, ...sections } }),
+});
+
 // Measured but not controlled (issue #90): the entity is an electrical power sensor with no device, every
 // monitoring entity set in `entities`. Read-only, running above the power threshold, with its COP and readings.
 const meteredHass = (lang) => {

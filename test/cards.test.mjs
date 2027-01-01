@@ -1035,7 +1035,7 @@ test("overview: show_all starts on every device, the detail button keeps only th
   ed.setConfig({ type: "custom:climate-air-overview-card" });
   ed.hass = makeHass("fr");
   const grid = ed._form.schema.find((x) => x.schema?.some((f) => f.name === "show_all"));
-  assert.deepEqual(JSON.parse(JSON.stringify(grid.schema.map((f) => f.name))), ["show_title", "zoom", "show_all", "show_controls"]);
+  assert.deepEqual(JSON.parse(JSON.stringify(grid.schema.map((f) => f.name))), ["show_title", "zoom", "show_all", "show_controls", "read_only"]);
   assert.equal(ed._form.computeLabel({ name: "show_all" }), "Tout afficher");
   assert.match(ed._form.computeHelper({ name: "show_all" }), /bouton détail/);
   ed._valueChanged({ stopPropagation() {}, detail: { value: { ...ed._form.data, show_all: false } } });
@@ -1137,7 +1137,7 @@ test("overview editor: device types and devices as sections, written back as ill
     ["fan.bedroom_fan_fan", "Ventilateur chambre"],
     ["fan.ceiling_fan", "Ventilateur de plafond"],
   ]);
-  assert.deepEqual(json(devs.schema[10].schema.map((f) => f.name)), ["name", "type", "illustration", "icon"]);
+  assert.deepEqual(json(devs.schema[10].schema.map((f) => f.name)), ["name", "type", "illustration", "icon", "read_only"]);
   assert.equal(ed._form.computeLabel({ name: "type" }), "Type");
   // The device's illustration moves from `illustrations` into its `devices` entry; the excluded device keeps its own.
   const data = ed._form.data;
@@ -2363,4 +2363,145 @@ test("humidifier timers by state: the on timer while off (#153)", () => {
   assert.doesNotMatch(out, /data-select="select.spa_off_timer"/);
   assert.match(out, /class="seg tbtn on"/, "set: lit, its duration on the button");
   assert.ok(lib.caTimerUnset("Off") && lib.caTimerUnset("0") && lib.caTimerUnset("0 h") && !lib.caTimerUnset("2h"));
+});
+
+test("read_only: no control, no power button, nothing sent (#184)", () => {
+  const spied = () => {
+    const h = makeHass();
+    h.sent = [];
+    h.callService = async (...call) => h.sent.push(call);
+    return h;
+  };
+  const acts = /data-action="(?:power|preset|speed|mode|temp)|data-toggle|data-press|type="range"/;
+  for (const [kind, entity] of [["purifier", "fan.living_room_purifier_air_purifier"], ["fan", "fan.bedroom_fan_fan"], ["aircon", "climate.air_conditioner"], ["heatpump", "climate.heat_pump"], ["humidifier", "humidifier.bedroom_humidifier"], ["ventilation", "fan.ventilation"]])
+    for (const size of ["", "-mini"]) {
+      const tag = `climate-air-${kind}${size}-card`;
+      assert.match(html(mount(lib, tag, { entity }, spied())), acts, tag);
+      const h = spied();
+      const el = mount(lib, tag, { entity, read_only: true, show_controls: true }, h);
+      assert.doesNotMatch(html(el), acts, tag);
+      el._call("fan", "turn_off", { entity_id: entity });
+      assert.deepEqual(h.sent, [], tag);
+    }
+
+  const fan = "fan.bedroom_fan_fan";
+  const other = "fan.ceiling_fan";
+  const has = (config) => {
+    const h = spied();
+    const el = mount(lib, "climate-air-overview-card", { zoom: false, ...config }, h);
+    el._toggleDevice(fan);
+    el._order(fan, "bar", [["fan", "set_percentage", { entity_id: fan, percentage: 10 }]]);
+    return [fan, other].map((id) => part(el, ".body").innerHTML.includes(`data-toggle="${id}"`)).concat(h.sent.length);
+  };
+  assert.deepEqual(has({}), [true, true, 2]);
+  assert.deepEqual(has({ show_controls: false }).slice(0, 2), [true, true], "unchanged");
+  assert.deepEqual(has({ read_only: true }), [false, false, 0]);
+  assert.deepEqual(has({ devices: [{ entity: fan, read_only: true }] }), [false, true, 0]);
+  assert.deepEqual(has({ read_only: true, devices: [{ entity: other, read_only: false }] }), [false, true, 0]);
+  assert.deepEqual(has({ entities: [{ entity: fan, read_only: true }, other] }), [false, true, 0]);
+});
+
+test("overview editor: read_only by device, and what the form does not show is kept", () => {
+  const ed = new (lib.customElements.get("climate-air-overview-card-editor"))();
+  ed._hass = makeHass();
+  const saved = (config, edit = {}) => {
+    ed._config = { type: "custom:climate-air-overview-card", ...config };
+    const form = structuredClone(ed._data());
+    for (const [id, d] of Object.entries(edit.devs || {})) Object.assign(form.devs[id], d);
+    ed._valueChanged({ stopPropagation() {}, detail: { value: { ...form, ...edit, devs: form.devs } } });
+    return JSON.parse(JSON.stringify(ed._config));
+  };
+  const ac = "climate.air_conditioner";
+  const devices = [{ entity: ac, name: "Office", temperature_entity: "sensor.room", read_only: true }];
+  assert.deepEqual(saved({ devices }).devices, [{ temperature_entity: "sensor.room", entity: ac, read_only: true, name: "Office" }]);
+  assert.equal(saved({ devices }, { devs: { [ac]: { read_only: false } } }).devices[0].read_only, undefined);
+  assert.deepEqual(saved({}, { read_only: true }), { type: "custom:climate-air-overview-card", read_only: true });
+  assert.deepEqual(saved({ read_only: true }, { devs: { [ac]: { read_only: false } } }).devices, [{ entity: ac, read_only: false }]);
+  assert.deepEqual(saved({}), { type: "custom:climate-air-overview-card" });
+});
+
+// Heating circuits and sections (#185).
+const withSections = (lang = "en") => {
+  const h = makeHass(lang);
+  const add = (id, state, attributes = {}) => {
+    h.states[id] = { entity_id: id, state: String(state), attributes: { friendly_name: id.split(".")[1], ...attributes } };
+  };
+  const temp = { device_class: "temperature", unit_of_measurement: "°C" };
+  add("climate.hc2", "heat", { hvac_modes: ["auto", "heat", "cool"], temperature: 21, min_temp: 10, max_temp: 30, target_temp_step: 0.5 });
+  add("sensor.flow", 31.4, temp);
+  add("sensor.return", 26.9, temp);
+  add("switch.pump", "on");
+  add("switch.disinfection", "off");
+  add("number.level", 40, { min: 0, max: 100, step: 5 });
+  add("input_select.program", "Eco", { options: ["Eco", "Auto"] });
+  add("input_button.boost", "unknown");
+  add("sensor.pressure", 1.8, { unit_of_measurement: "bar" });
+  return h;
+};
+const sectionConfig = {
+  entity: "climate.heat_pump",
+  circuits: [{ name: "Floor", climate: "climate.hc2", flow: "sensor.flow", return: "sensor.return", pump: "switch.pump", mixer: "sensor.gone", open: true }, { climate: "climate.gone" }],
+  sections: [
+    { type: "hot_water", open: true, entities: [{ entity: "switch.disinfection", name: "<b>Hot</b>", confirm: true }, "number.level", "input_select.program", "input_button.boost"] },
+    { type: "system", entities: ["sensor.pressure", "switch.pump"] },
+    { type: "cooling", entities: ["switch.gone"] },
+    "nonsense",
+  ],
+};
+
+test("heat pump: circuits and sections, folded to their main figures (#185)", () => {
+  const el = mount(lib, "climate-air-heatpump-card", sectionConfig, withSections());
+  const out = html(el).split('class="hpsecs"')[1];
+  assert.equal(out.match(/class="hpsec"/g).length, 3, "a circuit or a section without any entity is not shown");
+  assert.match(out, /Floor<\/span><span class="hpsum">21 °C · 31 → 27 °C</);
+  assert.match(out, /ΔT 4\.5 K/);
+  assert.match(out, /data-value="climate\.hc2\|cool"/);
+  assert.match(out, /System<\/span><span class="hpsum">1\.8 bar<\/span><span class="hpon on">/);
+  assert.match(out, /aria-expanded="false"/);
+  assert.doesNotMatch(out, /data-toggle="switch\.pump"/, "folded: no control");
+  assert.doesNotMatch(out, /<b>Hot/);
+  assert.match(out, /&lt;b&gt;Hot/);
+  assert.doesNotMatch(html(mount(lib, "climate-air-heatpump-card", { entity: "climate.heat_pump" }, withSections())), /class="hpsecs"/);
+  const gone = withSections();
+  gone.states["climate.heat_pump"].state = "unavailable";
+  assert.match(html(mount(lib, "climate-air-heatpump-card", sectionConfig, gone)), /class="hpsecs"/, "shown while the heat pump is offline");
+});
+
+test("heat pump: what is set from a circuit or a section goes to its own entity (#185)", () => {
+  const h = withSections();
+  const el = mount(lib, "climate-air-heatpump-card", sectionConfig, h);
+  const act = (action, value) => el._action(action, value);
+  act("hpmodeof", "climate.hc2|cool");
+  act("hpmodeof", "input_select.program|Auto");
+  assert.deepEqual(JSON.parse(JSON.stringify(h.calls)), [
+    ["climate", "set_hvac_mode", { entity_id: "climate.hc2", hvac_mode: "cool" }],
+    ["input_select", "select_option", { entity_id: "input_select.program", option: "Auto" }],
+  ]);
+  act("hpconfirm", "switch.disinfection");
+  assert.equal(h.calls.length, 2, "the first tap only asks");
+  assert.match(html(el), /Tap again to confirm/);
+  act("hpconfirm", "switch.disinfection");
+  assert.deepEqual(JSON.parse(JSON.stringify(h.calls[2])), ["switch", "toggle", { entity_id: "switch.disinfection" }]);
+  act("hpfold", "s1");
+  assert.match(html(el), /data-toggle="switch\.pump"/);
+  act("hpfold", "c0");
+  assert.doesNotMatch(html(el), /ΔT 4\.5 K/);
+});
+
+test("heat pump: the target of a circuit is sent to its climate entity (#185)", async () => {
+  const h = withSections();
+  const el = mount(lib, "climate-air-heatpump-card", sectionConfig, h);
+  el._action("setstep", "climate.hc2|1");
+  assert.match(html(el), /21\.5/);
+  await el._sendSetpoint("climate.hc2");
+  assert.deepEqual(JSON.parse(JSON.stringify(h.calls)), [["climate", "set_temperature", { entity_id: "climate.hc2", temperature: 21.5 }]]);
+  el.disconnectedCallback();
+});
+
+test("heat pump: circuits and sections are readings on a read-only card (#184, #185)", () => {
+  for (const option of [{ read_only: true }, { show_controls: false }]) {
+    const out = html(mount(lib, "climate-air-heatpump-card", { ...sectionConfig, ...option }, withSections())).split('class="hpsecs"')[1];
+    assert.match(out, /Target 21 °C/);
+    assert.doesNotMatch(out, /data-toggle|data-press|data-select|hpmodeof|hpconfirm|setstep/);
+  }
 });
