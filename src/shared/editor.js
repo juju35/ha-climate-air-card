@@ -49,6 +49,7 @@ export class CaCardEditor extends HTMLElement {
       ...(CA_ROOM_SENSOR_KINDS.includes(this.constructor.kind) ? { show_device_temperature: true } : {}),
       ...(this.constructor.kind === "humidifier" ? { timers_by_state: true } : {}),
       ...(this.constructor.mini ? { zoom: true } : {}),
+      ...(this.constructor.mini && this.constructor.kind === "purifier" ? { show_speed: true } : {}),
     };
   }
 
@@ -97,6 +98,7 @@ export class CaCardEditor extends HTMLElement {
           { name: "read_only", selector: { boolean: {} } },
           { name: "show_sensors", selector: { boolean: {} } },
           ...(CA_NO_FILTER.includes(kind) ? [] : [{ name: "show_alerts", selector: { boolean: {} } }, { name: "show_filter", selector: { boolean: {} } }]),
+          ...(this.constructor.mini && kind === "purifier" ? [{ name: "show_speed", selector: { boolean: {} } }] : []),
           ...(kind === "humidifier" ? [{ name: "timers_by_state", selector: { boolean: {} } }] : []),
           ...(this.constructor.mini ? [{ name: "zoom", selector: { boolean: {} } }] : []),
         ],

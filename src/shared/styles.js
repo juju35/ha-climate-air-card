@@ -134,6 +134,8 @@ export const CA_STYLES = `${CA_ART_STYLES}
   .content { display: flex; align-items: center; gap: 12px; }
   ha-card.mini .picture { width: 56px; height: 66px; }
   .mbar { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .mbar .bl + .bar { min-width: 56px; }
+  .mbar .bl { flex: 0 1 auto; min-width: 0; font-size: 12px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .mbar ha-icon { --mdc-icon-size: 14px; color: var(--secondary-text-color); }
   .mbar .v { font-weight: 500; min-width: 40px; text-align: right; color: var(--primary-text-color); font-variant-numeric: tabular-nums; }
   .line { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--secondary-text-color); min-width: 0; }

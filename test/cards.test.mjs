@@ -1817,6 +1817,35 @@ test("air conditioner: a target humidity slider when the entity supports it, cal
   assert.doesNotMatch(html(mount(lib, "climate-air-aircon-card", { entity: "climate.air_conditioner" }, makeHass("en", { "climate.air_conditioner": { state: "off", supported_features: 957, humidity: 55 } }))), /data-humidity/);
 });
 
+test("purifier mini card: the filter's bar is named, show_speed: false hides the speed bar only (#194)", () => {
+  const entity = "fan.living_room_purifier_air_purifier";
+  const mini = (config, h = makeHass()) => html(mount(lib, "climate-air-purifier-mini-card", { entity, ...config }, h));
+  const filter = /class="filter"[^>]*>.*<span class="bl">Filter left<\/span>.*76 %/;
+  const shown = mini({});
+  assert.match(shown, filter);
+  assert.match(shown, /data-range="percentage"/);
+  for (const config of [{}, { read_only: true }, { illustration: false }]) {
+    const out = mini({ ...config, show_speed: false });
+    assert.match(out, filter);
+    assert.match(out, /PM2\.5/);
+    assert.doesNotMatch(out, /data-range="percentage"|mdi:fan"/);
+  }
+  const worn = mini({ show_speed: false }, makeHass("en", { "sensor.living_room_purifier_filter_life_level": { state: "18" } }));
+  assert.match(worn, /Replace the filter soon/);
+  // The full card keeps its speed, and its filter bar as it is.
+  const full = html(mount(lib, "climate-air-purifier-card", { entity, show_speed: false }, makeHass()));
+  assert.match(full, /data-range="percentage"/);
+  assert.doesNotMatch(full, /Filter left/);
+  // In the editor of this mini card only.
+  const has = (tag) => {
+    const ed = new (lib.customElements.get(`${tag}-editor`))();
+    ed.setConfig({ entity });
+    ed.hass = makeHass();
+    return ed._schema().some((f) => f.schema?.some((g) => g.name === "show_speed"));
+  };
+  assert.deepEqual(["climate-air-purifier-mini-card", "climate-air-purifier-card", "climate-air-fan-mini-card"].map(has), [true, false, false]);
+});
+
 test("filter: shown on the mini card at any wear, flagged soon at the warning threshold", () => {
   const ok = html(mount(lib, "climate-air-purifier-mini-card", { entity: "fan.living_room_purifier_air_purifier" }, makeHass()));
   assert.match(ok, /class="filter"[^>]*>.*76 %/);

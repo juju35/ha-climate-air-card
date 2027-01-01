@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Features
+- **Purifier mini card**: *Filter left* stands before the filter's bar, no longer taken for the speed above it. `show_speed: false` hides the speed bar there, in read-only too; the speed stays on the full card. In YAML and in the visual editor (#194).
+
 ## 2.43.0 - 2027-01-01
 
 ### Features

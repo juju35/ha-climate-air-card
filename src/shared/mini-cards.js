@@ -136,8 +136,8 @@ export const caMini = (Base) =>
 export const caPill = (text) => `<span class="st" title="${caEsc(text)}"><span class="dot"></span><span class="stt">${caEsc(text)}</span></span>`;
 
 // A mini bar with its value: speed, filter life.
-export const caBar = (pct, value, icon) =>
-  `<div class="mbar">${icon ? `<ha-icon icon="${icon}"></ha-icon>` : ""}<div class="bar"><div class="fill" style="width:${Math.max(0, Math.min(100, pct))}%"></div></div><span class="v">${caEsc(value)}</span></div>`;
+export const caBar = (pct, value, icon, label = "") =>
+  `<div class="mbar">${icon ? `<ha-icon icon="${icon}"></ha-icon>` : ""}${label ? `<span class="bl">${caEsc(label)}</span>` : ""}<div class="bar"><div class="fill" style="width:${Math.max(0, Math.min(100, pct))}%"></div></div><span class="v">${caEsc(value)}</span></div>`;
 
 // Filter wear from its remaining life (%): "replace" at CA_FILTER_REPLACE or less, "soon" at the warning threshold
 // (`filter_warning`, CA_FILTER_WARNING by default) or less, null otherwise.
