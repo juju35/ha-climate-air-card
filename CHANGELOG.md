@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.45.0 - 2027-01-01
 
 ### Features
 - **Heat pump: `entities.status`**: a sensor that says what the pump does, like EMS-ESP's activity, gives the words of the status pill (#191).
