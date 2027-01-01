@@ -204,6 +204,10 @@ CA_ART.fan = {
   `,
 };
 
+// Only accept RGB triplets from the HA color picker, never arbitrary CSS.
+const fanRgb = (v) => Array.isArray(v) && v.length === 3 && v.every((n) => Number.isInteger(n) && n >= 0 && n <= 255)
+  ? `rgb(${v.join(",")})` : "";
+
 class ClimateAirFanCard extends CaCard {
   static get kind() {
     return "fan";
@@ -217,6 +221,22 @@ class ClimateAirFanCard extends CaCard {
   // The `ir:` block of a plug fan.
   _ir() {
     return caIrBlock(this._config);
+  }
+
+  _styles(color, badge) {
+    const base = super._styles(color, badge);
+    if (!this._plug()) return base;
+    const c = this._config;
+    const speed = fanRgb(c.speed_color);
+    const swing = fanRgb(c.oscillation_color);
+    const selectors = ".section:has(.speeds, .segments.ro, [data-action=ircorrect], [data-action=irspeed]) .seg";
+    let css = "";
+    if (speed && this._plugM?.running) css += `${selectors}.on {border-color:${speed};box-shadow:inset 0 0 0 1px ${speed};color:var(--primary-text-color);}`;
+    if (c.show_inactive_borders === false) css += `${selectors}:not(.on) {border-color:transparent;}`;
+    if (swing && this._plugM?.osc) css += `ha-card .chip.ir-swing, ha-card [data-action=iroscillate].on,
+      ha-card [data-action=iroscillate].on :is(ha-icon,.supp) {color:${swing};}`;
+    // Keep the number of style elements stable when switching on or off.
+    return speed || swing || c.show_inactive_borders === false ? base + `<style>${css}</style>` : base;
   }
 
   // A plug's device has nothing of a fan but its power sensor (its LED is no fan light).
@@ -292,12 +312,17 @@ class ClimateAirFanCard extends CaCard {
     const unsure = ps.state === "unknown" || ps.state === "plug_on";
     const chips = [];
     // The power in watts, whatever the sensor's unit (a kW sensor's 0.026 is 26 W).
-    const power = c.show_sensors && d.plugOn && d.watts != null ? `${caFmtNum(this._intlLang(), d.watts, 1)} W` : null;
+    const power = c.show_power !== false && c.show_sensors && d.plugOn && d.watts != null ? `${caFmtNum(this._intlLang(), d.watts, 1)} W` : null;
     if (power != null) chips.push(this._chip("mdi:flash", power, running ? "tint" : "", this._label(pw), pw));
     // Unknown: the power sensor reads nothing, or its last reading is stale (before the plug's switch, too old).
     const why = ps.state === "unknown" ? this._t(!c.running_entity && d.stale ? "power_stale" : "st_unavailable") : "";
     if (why) chips.push(this._chip("mdi:flash-off", why, "", this._label(c.running_entity || pw), c.running_entity || pw));
-    if (running && osc) chips.push(this._chip("mdi:arrow-oscillating", `${this._t("oscillation")} · ${this._t("assumed")}`, "tint"));
+    if (running && osc) {
+      const label = c.show_oscillation_state ? this._t("oscillation") : `${this._t("oscillation")} · ${this._t("assumed")}`;
+      chips.push(this._chip("mdi:arrow-oscillating", label, fanRgb(c.oscillation_color) ? "tint ir-swing" : "tint"));
+    }
+    const stored = c.show_standby_speed && ps.state === "standby" && c.speed_entity
+      && caIrLevels(this._hass.states, c.speed_entity).includes(this._val(c.speed_entity)) ? this._val(c.speed_entity) : "";
     // A reading that turns stale by its age (power_max_age) redraws the card then.
     clearTimeout(this._ageTimer);
     if (d.expires)
@@ -321,7 +346,9 @@ class ClimateAirFanCard extends CaCard {
       powerColor: powered && !ps.running ? CA_FAN_COLOR : null,
       color: ps.running ? CA_FAN_COLOR : CA_IDLE,
       statusText: this._t(`st_${ps.state}`),
-      sub: running && known ? caValueLabel(this._lang(), known) : "",
+      sub: running && known ? caValueLabel(this._lang(), known)
+        : stored && Number(stored) <= count ? `${this._t("stored_speed")} · ${stored}`
+          : c.show_stored_speed && running && level && c.speed_entity ? this._t("stored_speed") : "",
       pct: level && count ? (level / count) * 100 : 50,
       level: running ? level : 0,
       count,
@@ -343,7 +370,7 @@ class ClimateAirFanCard extends CaCard {
 
   // The hero's label and the compact lines both show the preset while it runs.
   _subInBody(m) {
-    return m.running;
+    return m.running || !!(m.plug && m.sub && this._config.show_standby_speed);
   }
 
   _heroInfo(m) {
@@ -402,7 +429,11 @@ class ClimateAirFanCard extends CaCard {
   // A key of the remote as an option chip: a toggle (`on` given) or a key pressed once.
   _irKey(action, value, icon, label, on, assumed) {
     const pressed = on == null ? "" : ` aria-pressed="${!!on}"`;
-    const tag = assumed ? `<span class="supp">${caEsc(this._t("assumed"))}</span>` : "";
+    const show = action === "iroscillate" && this._config.show_oscillation_state;
+    const entity = this._config.oscillate_entity;
+    const known = !entity || ["on", "off"].includes(this._val(entity));
+    const key = show ? (known ? (on ? "ir_enabled" : "ir_disabled") : "st_unknown") : "assumed";
+    const tag = assumed ? `<span class="supp">${caEsc(this._t(key))}</span>` : "";
     return `<button class="toggle${on ? " on" : ""}" data-action="${action}" data-value="${caEsc(value)}"${pressed}><ha-icon icon="${caEsc(icon)}"></ha-icon>${caEsc(label)}${tag}</button>`;
   }
 
@@ -413,12 +444,13 @@ class ClimateAirFanCard extends CaCard {
     const speeds = c.running_entity || c.speed_entity ? null : caPowerSpeeds(c.power_speeds);
     const levels = c.speed_entity ? caIrLevels(this._hass.states, c.speed_entity) : [];
     const correct = levels.length && !irSpeeds.length && levels.includes(this._val(c.speed_entity));
+    const locked = c.lock_standby && !m.running;
     const shown = m.running && m.level ? String(m.level) : "";
     // The speeds: one key per speed (`ir.speeds`), else the speeds read from the power, which cannot be set.
     let segs = "";
     if (irSpeeds.length >= 2)
       segs = this._segments("irspeed", irSpeeds.map((_, i) => String(i + 1)), shown, (o) => `${Math.round((Number(o) / irSpeeds.length) * 100)} %`, null);
-    else if (correct) segs = this._segments("ircorrect", levels, this._val(c.speed_entity), (o) => o, null);
+    else if (correct) segs = this._segments("ircorrect", levels, locked || (!m.running && c.show_standby_speed) ? "" : this._val(c.speed_entity), (o) => o, null);
     // Speeds read from the power, which cannot be set: none shown while the reading is unknown.
     else if (speeds?.length >= 2 && m.state !== "unknown")
       segs = `<div class="segments ro" role="group">${speeds.map((_, i) => `<button class="seg${shown === String(i + 1) ? " on" : ""}" disabled aria-pressed="${shown === String(i + 1)}"><span>${i + 1}</span></button>`).join("")}</div>`;
@@ -430,13 +462,15 @@ class ClimateAirFanCard extends CaCard {
       .map(([key, icon, v]) => `<button class="round" data-action="irstep" data-value="${v}" title="${caEsc(this._t(key))}" aria-label="${caEsc(this._t(key))}"><ha-icon icon="${icon}"></ha-icon></button>`)
       .join("");
     const sends = irSpeeds.length >= 2 || steps;
-    const note = correct
+    const note = locked && correct ? "" : correct
       ? `<div class="est whole"><ha-icon icon="mdi:information-outline"></ha-icon><span>${caEsc(this._t("ir_correct"))}</span></div>`
       : speeds
         ? `<div class="est"><ha-icon icon="${sends ? "mdi:sync" : "mdi:information-outline"}"></ha-icon><span>${caEsc(`${this._t("speed_from_power")} · ${speeds.map((w) => caFmtNum(this._intlLang(), w)).join(" / ")} W`)}</span></div>`
         : "";
     const body = steps ? `<div class="row speeds">${segs}${steps}</div>` : segs;
-    const speed = body ? this._irSection(this._t(speeds && !sends ? "speed_estimated" : "speed"), "mdi:speedometer", body + note, correct || (!speeds && irSpeeds.length >= 2)) : "";
+    const storedLabel = c.speed_entity && (m.running ? c.show_stored_speed : c.show_standby_speed);
+    const assumed = !storedLabel && (correct || (!speeds && irSpeeds.length >= 2));
+    const speed = body ? this._irSection(this._t(speeds && !sends ? "speed_estimated" : "speed"), "mdi:speedometer", body + note, assumed) : "";
     // The modes, as last sent (or as `mode_entity` keeps them).
     const modes = caIrModes(ir);
     const label = (o) => caValueLabel(this._lang(), o);
@@ -448,7 +482,8 @@ class ClimateAirFanCard extends CaCard {
       ir.timer ? this._irKey("irtimer", "", "mdi:timer-outline", this._t("timer")) : "",
       ...caIrButtons(ir).map((b, i) => this._irKey("irkey", String(i), b.icon || "mdi:remote", b.name || `${i + 1}`)),
     ];
-    return speed + mode + this._options(this._toggles(keys));
+    const controls = speed + mode + this._options(this._toggles(keys));
+    return locked && controls ? `<fieldset class="ir-locked" disabled>${controls}</fieldset>` : controls;
   }
 
   // Sends an IR key (an action, or the call it makes); the blaster's waves play in the header.
@@ -470,6 +505,7 @@ class ClimateAirFanCard extends CaCard {
     const c = this._config;
     const ir = this._ir();
     const id = this._r.id;
+    if (c.lock_standby && action.startsWith("ir") && !this._plugM?.running) return true;
     const mem = caIrState(id);
     const irSpeeds = Array.isArray(ir.speeds) ? ir.speeds : [];
     if (action === "ircorrect") {
@@ -508,8 +544,9 @@ class ClimateAirFanCard extends CaCard {
       if (b) this._irSend(null, caIrButtonCall(b));
     } else if (action === "power" && ir.power) {
       // The fan's own power key, or the plug when it is off (see caPlugPowerCalls).
-      const calls = caPlugPowerCalls(id, c, this._isOn(id), !!this._plugM?.powered);
+      const calls = caPlugPowerCalls(id, c, this._isOn(id), !!this._plugM?.powered, this._hass.states);
       if (!calls) return false;
+      if (!calls.length) return true;
       for (const call of calls) this._call(...call);
       this._irTx = (this._irTx || 0) + 1;
     } else return false;
@@ -583,6 +620,8 @@ class ClimateAirFanCard extends CaCard {
     .row.fields { align-items: flex-end; flex-wrap: wrap; }
     .row.fields > .field { flex: 1 1 110px; }
     .rot { display: flex; gap: 6px; }
+    .ir-locked { display: flex; flex-direction: column; gap: 10px; min-inline-size: 0; border: 0; padding: 0; margin: 0; }
+    .ir-locked .seg:disabled { opacity: 1; cursor: default; }
     .row.speeds > .segments { flex: 1; min-width: 0; }
     .segments.ro .seg:disabled { opacity: 1; cursor: default; }
     .est { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 11px; color: var(--secondary-text-color); }

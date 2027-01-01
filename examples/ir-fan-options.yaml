@@ -1,0 +1,29 @@
+# Lovelace card, separate from the Home Assistant package in ir-fan.yaml.
+# No smart plug required. With a plug, set entity to its switch instead.
+type: custom:climate-air-fan-card
+entity: input_boolean.ir_fan_running
+running_entity: input_boolean.ir_fan_running
+speed_entity: input_select.ir_fan_speed
+oscillate_entity: input_boolean.ir_fan_swing
+speed_color: [255, 53, 53]
+oscillation_color: [255, 53, 53]
+show_inactive_borders: true
+show_stored_speed: true
+show_standby_speed: true
+show_oscillation_state: true
+lock_standby: true
+show_power: false
+ir:
+  power:
+    "on":
+      action: script.ir_fan_command
+      data: {key: start}
+    "off":
+      action: script.ir_fan_command
+      data: {key: stop}
+  speed_up:
+    action: script.ir_fan_command
+    data: {key: step}
+  oscillate:
+    action: script.ir_fan_command
+    data: {key: swing}

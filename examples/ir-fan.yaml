@@ -24,12 +24,12 @@ script:
         required: true
         selector:
           select:
-            options: ["power", "step", "stop", "swing"]
+            options: ["power", "start", "step", "stop", "swing"]
     sequence:
       # Determine the action when this turn in the queue begins.
       - condition: template
         value_template: >-
-          {{ key in ['power', 'step', 'stop', 'swing']
+          {{ key in ['power', 'start', 'step', 'stop', 'swing']
              and states('input_boolean.ir_fan_running') in ['on', 'off']
              and states('input_boolean.ir_fan_swing') in ['on', 'off']
              and states('input_select.ir_fan_speed') in state_attr('input_select.ir_fan_speed', 'options') | default([], true) }}
@@ -39,7 +39,8 @@ script:
             {{ 'stop' if key == 'stop' or (key == 'power' and running)
                else 'oscillate' if key == 'swing' else 'start_next' }}
       - condition: template
-        value_template: "{{ running or command == 'start_next' }}"
+        # A repeated Start must not step the speed while the UI catches up.
+        value_template: "{{ (running and key != 'start') or (not running and command == 'start_next') }}"
       # A failed service call stops the sequence before the helpers change.
       # Successful service calls cannot prove that the fan received the IR.
       - action: remote.send_command
