@@ -2419,3 +2419,89 @@ test("overview editor: read_only by device, and what the form does not show is k
   assert.deepEqual(saved({ read_only: true }, { devs: { [ac]: { read_only: false } } }).devices, [{ entity: ac, read_only: false }]);
   assert.deepEqual(saved({}), { type: "custom:climate-air-overview-card" });
 });
+
+// Heating circuits and sections (#185).
+const withSections = (lang = "en") => {
+  const h = makeHass(lang);
+  const add = (id, state, attributes = {}) => {
+    h.states[id] = { entity_id: id, state: String(state), attributes: { friendly_name: id.split(".")[1], ...attributes } };
+  };
+  const temp = { device_class: "temperature", unit_of_measurement: "°C" };
+  add("climate.hc2", "heat", { hvac_modes: ["auto", "heat", "cool"], temperature: 21, min_temp: 10, max_temp: 30, target_temp_step: 0.5 });
+  add("sensor.flow", 31.4, temp);
+  add("sensor.return", 26.9, temp);
+  add("switch.pump", "on");
+  add("switch.disinfection", "off");
+  add("number.level", 40, { min: 0, max: 100, step: 5 });
+  add("input_select.program", "Eco", { options: ["Eco", "Auto"] });
+  add("input_button.boost", "unknown");
+  add("sensor.pressure", 1.8, { unit_of_measurement: "bar" });
+  return h;
+};
+const sectionConfig = {
+  entity: "climate.heat_pump",
+  circuits: [{ name: "Floor", climate: "climate.hc2", flow: "sensor.flow", return: "sensor.return", pump: "switch.pump", mixer: "sensor.gone", open: true }, { climate: "climate.gone" }],
+  sections: [
+    { type: "hot_water", open: true, entities: [{ entity: "switch.disinfection", name: "<b>Hot</b>", confirm: true }, "number.level", "input_select.program", "input_button.boost"] },
+    { type: "system", entities: ["sensor.pressure", "switch.pump"] },
+    { type: "cooling", entities: ["switch.gone"] },
+    "nonsense",
+  ],
+};
+
+test("heat pump: circuits and sections, folded to their main figures (#185)", () => {
+  const el = mount(lib, "climate-air-heatpump-card", sectionConfig, withSections());
+  const out = html(el).split('class="hpsecs"')[1];
+  assert.equal(out.match(/class="hpsec"/g).length, 3, "a circuit or a section without any entity is not shown");
+  assert.match(out, /Floor<\/span><span class="hpsum">21 °C · 31 → 27 °C</);
+  assert.match(out, /ΔT 4\.5 K/);
+  assert.match(out, /data-value="climate\.hc2\|cool"/);
+  assert.match(out, /System<\/span><span class="hpsum">1\.8 bar<\/span><span class="hpon on">/);
+  assert.match(out, /aria-expanded="false"/);
+  assert.doesNotMatch(out, /data-toggle="switch\.pump"/, "folded: no control");
+  assert.doesNotMatch(out, /<b>Hot/);
+  assert.match(out, /&lt;b&gt;Hot/);
+  assert.doesNotMatch(html(mount(lib, "climate-air-heatpump-card", { entity: "climate.heat_pump" }, withSections())), /class="hpsecs"/);
+  const gone = withSections();
+  gone.states["climate.heat_pump"].state = "unavailable";
+  assert.match(html(mount(lib, "climate-air-heatpump-card", sectionConfig, gone)), /class="hpsecs"/, "shown while the heat pump is offline");
+});
+
+test("heat pump: what is set from a circuit or a section goes to its own entity (#185)", () => {
+  const h = withSections();
+  const el = mount(lib, "climate-air-heatpump-card", sectionConfig, h);
+  const act = (action, value) => el._action(action, value);
+  act("hpmodeof", "climate.hc2|cool");
+  act("hpmodeof", "input_select.program|Auto");
+  assert.deepEqual(JSON.parse(JSON.stringify(h.calls)), [
+    ["climate", "set_hvac_mode", { entity_id: "climate.hc2", hvac_mode: "cool" }],
+    ["input_select", "select_option", { entity_id: "input_select.program", option: "Auto" }],
+  ]);
+  act("hpconfirm", "switch.disinfection");
+  assert.equal(h.calls.length, 2, "the first tap only asks");
+  assert.match(html(el), /Tap again to confirm/);
+  act("hpconfirm", "switch.disinfection");
+  assert.deepEqual(JSON.parse(JSON.stringify(h.calls[2])), ["switch", "toggle", { entity_id: "switch.disinfection" }]);
+  act("hpfold", "s1");
+  assert.match(html(el), /data-toggle="switch\.pump"/);
+  act("hpfold", "c0");
+  assert.doesNotMatch(html(el), /ΔT 4\.5 K/);
+});
+
+test("heat pump: the target of a circuit is sent to its climate entity (#185)", async () => {
+  const h = withSections();
+  const el = mount(lib, "climate-air-heatpump-card", sectionConfig, h);
+  el._action("setstep", "climate.hc2|1");
+  assert.match(html(el), /21\.5/);
+  await el._sendSetpoint("climate.hc2");
+  assert.deepEqual(JSON.parse(JSON.stringify(h.calls)), [["climate", "set_temperature", { entity_id: "climate.hc2", temperature: 21.5 }]]);
+  el.disconnectedCallback();
+});
+
+test("heat pump: circuits and sections are readings on a read-only card (#184, #185)", () => {
+  for (const option of [{ read_only: true }, { show_controls: false }]) {
+    const out = html(mount(lib, "climate-air-heatpump-card", { ...sectionConfig, ...option }, withSections())).split('class="hpsecs"')[1];
+    assert.match(out, /Target 21 °C/);
+    assert.doesNotMatch(out, /data-toggle|data-press|data-select|hpmodeof|hpconfirm|setstep/);
+  }
+});
