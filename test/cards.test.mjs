@@ -2534,3 +2534,35 @@ test("heat pump: circuits and sections are readings on a read-only card (#184, #
     assert.doesNotMatch(out, /data-toggle|data-press|data-select|hpmodeof|hpconfirm|setstep/);
   }
 });
+
+test("heat pump: the words of the status pill from the pump's own activity (#191)", () => {
+  const pill = (state) => {
+    const h = withSections();
+    h.states["sensor.activity"] = { entity_id: "sensor.activity", state, attributes: {} };
+    return html(mount(lib, "climate-air-heatpump-card", { entity: "climate.heat_pump", entities: { status: "sensor.activity" } }, h)).match(/class="trow"><div class="name">.*?<\/div>(.*?)<\/div>/)[1];
+  };
+  assert.match(pill("<i>pool</i>"), /&lt;i&gt;pool/i);
+  assert.doesNotMatch(pill("<i>pool</i>"), /<i>pool/i);
+  const own = pill("unavailable");
+  for (const nothing of ["none", "off", "idle", "unknown", ""]) assert.equal(pill(nothing), own, nothing);
+});
+
+test("heat pump: the tank of the device joins the hot water section of the options (#191)", () => {
+  const count = (out) => out.match(/Hot water</g)?.length ?? 0;
+  const alone = html(mount(lib, "climate-air-heatpump-card", { entity: "climate.heat_pump" }, withSections()));
+  assert.match(alone, /data-action="setstep" data-value="water_heater\.heat_pump_hot_water\|1"/);
+  const h = withSections();
+  const el = mount(lib, "climate-air-heatpump-card", sectionConfig, h);
+  const [before, after] = html(el).split('class="hpsecs"');
+  assert.doesNotMatch(before, /water_heater\.heat_pump_hot_water\|/);
+  assert.match(after, /data-value="water_heater\.heat_pump_hot_water\|1"[\s\S]*data-value="switch\.disinfection"/);
+  assert.equal(count(after), 1);
+  // Written in the options too: once
+  const twice = html(mount(lib, "climate-air-heatpump-card", { entity: "climate.heat_pump", sections: [{ type: "hot_water", open: true, entities: ["water_heater.heat_pump_hot_water", "number.level"] }] }, withSections()));
+  assert.equal(twice.match(/data-value="water_heater\.heat_pump_hot_water\|1"/g).length, 1);
+  // A section with nothing to show, or another kind: the tank keeps its own
+  for (const sections of [[{ type: "hot_water", entities: ["switch.gone"] }], [{ type: "system", entities: ["sensor.pressure"] }]])
+    assert.match(html(mount(lib, "climate-air-heatpump-card", { entity: "climate.heat_pump", sections }, withSections())).split('class="hpsecs"')[0], /water_heater\.heat_pump_hot_water\|1/);
+  const read = html(mount(lib, "climate-air-heatpump-card", { ...sectionConfig, read_only: true }, withSections()));
+  assert.doesNotMatch(read, /setstep/);
+});
