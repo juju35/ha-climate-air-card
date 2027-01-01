@@ -158,6 +158,7 @@ export default {
     ed_name_helper: "Залиште порожнім, щоб використати назву пристрою",
     ed_icon: "Значок",
     ed_icon_helper: "Замінює ілюстрацію",
+    ed_animations: "Анімації",
     ed_illustration: "Ілюстрація",
     ed_illustration_helper: "Автоматично: за моделлю та назвою пристрою",
     ill_auto: "Автоматично",

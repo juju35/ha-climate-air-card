@@ -158,6 +158,7 @@ export default {
     ed_name_helper: "Laisser vide pour le nom de l'appareil",
     ed_icon: "Icône",
     ed_icon_helper: "Remplace l'illustration",
+    ed_animations: "Animations",
     ed_illustration: "Illustration",
     ed_illustration_helper: "Automatique : choisie d'après le modèle et le nom de l'appareil",
     ill_auto: "Automatique",

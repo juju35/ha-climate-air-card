@@ -158,6 +158,7 @@ export default {
     ed_name_helper: "Nechajte prázdne, ak chcete použiť názov zariadenia",
     ed_icon: "Ikona",
     ed_icon_helper: "Nahrádza ilustráciu",
+    ed_animations: "Animácie",
     ed_illustration: "Ilustrácia",
     ed_illustration_helper: "Automaticky: podľa modelu a názvu zariadenia",
     ill_auto: "Automaticky",

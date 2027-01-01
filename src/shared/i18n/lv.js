@@ -158,6 +158,7 @@ export default {
     ed_name_helper: "Atstājiet tukšu, lai izmantotu ierīces nosaukumu",
     ed_icon: "Ikona",
     ed_icon_helper: "Aizstāj ilustrāciju",
+    ed_animations: "Animācijas",
     ed_illustration: "Ilustrācija",
     ed_illustration_helper: "Automātiski: izvēlēta pēc ierīces modeļa un nosaukuma",
     ill_auto: "Automātiski",

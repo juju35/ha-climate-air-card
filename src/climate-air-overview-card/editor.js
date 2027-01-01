@@ -8,7 +8,7 @@ export const CA_DEVICE_FIELDS = ["name", "type", "illustration", "icon"];
 
 export class ClimateAirOverviewCardEditor extends CaCardEditor {
   _defaults() {
-    return { show_title: true, illustration: "auto", illustration_theme: "auto", room_type: "default", zoom: true, show_all: false, show_controls: true, read_only: false, show_alerts: true, filter_warning: CA_FILTER_WARNING, group_by: "type" };
+    return { show_title: true, illustration: "auto", animations: true, illustration_theme: "auto", room_type: "default", zoom: true, show_all: false, show_controls: true, read_only: false, show_alerts: true, filter_warning: CA_FILTER_WARNING, group_by: "type" };
   }
 
   _helpers() {
@@ -52,6 +52,7 @@ export class ClimateAirOverviewCardEditor extends CaCardEditor {
           { name: "illustration", selector: { select: { mode: "dropdown", options: ["auto", "none"].map((v) => ({ value: v, label: caT(lang, `ill_${v}`) })) } } },
           caThemeField(lang),
           caRoomField(lang),
+          { name: "animations", selector: { boolean: {} } },
         ],
       },
       {

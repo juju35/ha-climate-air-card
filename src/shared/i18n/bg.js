@@ -158,6 +158,7 @@ export default {
     ed_name_helper: "Оставете празно, за да се използва името на устройството",
     ed_icon: "Икона",
     ed_icon_helper: "Заменя илюстрацията",
+    ed_animations: "Анимации",
     ed_illustration: "Илюстрация",
     ed_illustration_helper: "Автоматично: избира се според модела и името на устройството",
     ill_auto: "Автоматично",
