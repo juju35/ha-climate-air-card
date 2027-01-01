@@ -289,7 +289,7 @@ export class ClimateAirOverviewCard extends CaOverviewControls {
       const { ps, level, count } = d;
       const running = ps.running;
       // The power in watts, whatever the sensor's unit.
-      const w = d.plugOn && d.watts != null ? `${caFmtNum(this._intlLang(), d.watts)} W` : "";
+      const w = o.show_power !== false && d.plugOn && d.watts != null ? `${caFmtNum(this._intlLang(), d.watts)} W` : "";
       const showLevel = level && (d.estimated || o.speed_entity);
       const pct = showLevel ? (level / count) * 100 : 50;
       // Unknown (no fresh reading) or plug on (no power sensor): listed with the devices on, grey and still.
@@ -639,7 +639,7 @@ export class ClimateAirOverviewCard extends CaOverviewControls {
     const o = this._devices.find((d) => d.entity === id);
     if (o && caIsPlug(id)) {
       const d = caPlugFan(this._hass.states, id, o, this._role(id, "power"));
-      const calls = caPlugPowerCalls(id, o, d.plugOn, d.ps.running);
+      const calls = caPlugPowerCalls(id, o, d.plugOn, d.ps.running, this._hass.states);
       if (calls) {
         for (const c of calls) Promise.resolve(this._hass.callService(...c)).catch(() => {});
         return;

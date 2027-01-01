@@ -159,3 +159,31 @@ const withHelpers = (lang) => {
 };
 for (const [file, tag] of [["card", "climate-air-fan-card"], ["mini", "climate-air-fan-mini-card"]])
   await shoot({ prefix: "fan-ir-shared", tag, shots: pair(file), setup: (_s, lang) => ({ hass: withHelpers(lang), config: sharedFan }) });
+
+// Optional IR controls, with the same helpers both running and in standby.
+// Captures: fan-ir-options-running, fan-ir-options-standby and their -dark twins.
+const customFan = {
+  ...sharedFan,
+  ir: { ...sharedFan.ir, power: { on: irKey("start"), off: irKey("stop") } },
+  speed_color: [255, 53, 53],
+  oscillation_color: [255, 53, 53],
+  show_standby_speed: true,
+  show_oscillation_state: true,
+  lock_standby: true,
+  show_power: false,
+};
+for (const state of ["running", "standby"]) {
+  await shoot({
+    prefix: "fan-ir-options",
+    tag: "climate-air-fan-card",
+    shots: pair(state),
+    setup: (_s, lang) => {
+      const hass = withHelpers(lang);
+      if (state === "standby") {
+        hass.states[helpers.running_entity].state = "off";
+        hass.states[helpers.oscillate_entity].state = "off";
+      }
+      return { hass, config: customFan };
+    },
+  });
+}
